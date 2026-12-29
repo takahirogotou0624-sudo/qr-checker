@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>QR提出物チェッカー</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f9d58;
+      --primary-dark: #0b7d45;
+      --primary-soft: #ecfdf5;
+      --danger: #e11d48;
+      --danger-soft: #fff1f2;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --absent: #475569;
+      --absent-soft: #f1f5f9;
+      --dark: #1e292b;
+      --radius: 16px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      line-height: 1.5;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .header-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 17px;
+      color: var(--text);
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      border: 1px solid #bbf7d0;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .sync-badge.saving {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: #fde68a;
+    }
+    .sync-badge.error {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #fecdd3;
+    }
+    .sync-badge.local {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: 0.15s;
+      font-family: inherit;
+    }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    /* メインコンテナ */
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .setup-banner {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .setup-banner.show { display: flex; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* セレクター */
+    .selector-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .selector-grid { grid-template-columns: 1fr 1fr; }
+      .selector-grid .date-field { grid-column: span 2; }
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    select, input[type="date"], input[type="text"], input[type="url"], input[type="password"], input[type="number"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    select:focus, input:focus, textarea:focus {
+      outline: 2px solid rgba(15, 157, 88, 0.25);
+      border-color: var(--primary);
+    }
+
+    /* サマリー */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      text-align: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-box { position: relative; padding: 4px; }
+    .stat-box:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 15%;
+      height: 70%;
+      width: 1px;
+      background: var(--border);
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .stat-value { font-size: 30px; font-weight: 900; line-height: 1.2; margin-top: 2px; }
+    .stat-value.total { color: #0f172a; }
+    .stat-value.done { color: var(--primary); }
+    .stat-value.missing { color: var(--danger); }
+
+    .progress-track {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-top: 6px;
+      font-weight: 700;
+    }
+    .progress-rate { color: var(--primary-dark); }
+    .progress-sub { color: var(--muted); font-weight: 600; }
+
+    /* スキャナーカード */
+    .scanner-card {
+      background: var(--dark);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .scanner-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .scanner-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .engine-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #a7f3d0;
+    }
+    .scanner-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .scanner-actions { grid-template-columns: 1fr; }
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); }
+    .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
+    .btn-light:hover { background: #e2e8f0; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecdd3; }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+
+    .camera-stage {
+      position: relative;
+      margin-top: 12px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      display: none;
+    }
+    .camera-stage.active { display: block; }
+    #camera-video, #photo-canvas {
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      display: block;
+    }
+    #camera-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .camera-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .scan-summary {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+    .scan-summary.show { display: block; }
+    .scan-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .scan-chip {
+      background: #10b981;
+      color: #052e16;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .scanner-note {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 10px;
+    }
+
+    /* 提出状況グリッド */
+    .grid-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .legend {
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .dot.done { background: #10b981; }
+    .dot.none { background: #fb7185; }
+    .dot.late { background: #f59e0b; }
+    .dot.absent { background: #64748b; }
+
+    .student-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .student-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    }
+    @media (max-width: 380px) {
+      .student-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .student-cell {
+      border-radius: 12px;
+      padding: 10px 4px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      border: 1.5px solid transparent;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .student-cell:active { transform: scale(0.94); }
+    .student-cell.status-none {
+      background: var(--danger-soft);
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+    .student-cell.status-done {
+      background: var(--primary-soft);
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .student-cell.status-late {
+      background: var(--warn-soft);
+      border-color: #fde68a;
+      color: #b45309;
+    }
+    .student-cell.status-absent {
+      background: var(--absent-soft);
+      border-color: #cbd5e1;
+      color: #475569;
+    }
+    .cell-num { font-size: 18px; font-weight: 900; line-height: 1.1; }
+    .cell-status { font-size: 12px; font-weight: 800; margin-top: 2px; }
+    .cell-name {
+      font-size: 10px;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0.85;
+      padding: 0 2px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 14px;
+      color: var(--muted);
+    }
+    .empty-state p { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+
+    /* 未提出リスト */
+    .missing-box {
+      background: var(--danger-soft);
+      border: 1px solid #fecdd3;
+      border-radius: 12px;
+      padding: 12px;
+      color: #9f1239;
+      font-size: 14px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .missing-box.all-done {
+      background: var(--primary-soft);
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+
+    /* QR印刷プレビュー */
+    .qr-grid-preview {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .qr-label-card {
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+      background: #fff;
+    }
+    .qr-label-meta {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .qr-label-num {
+      font-size: 14px;
+      font-weight: 900;
+      margin: 2px 0 4px;
+    }
+    .qr-label-svg svg {
+      width: 82px;
+      height: 82px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* 履歴テーブル */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    /* 設定リスト */
+    .pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pill button {
+      border: none;
+      background: transparent;
+      color: var(--danger);
+      font-weight: 900;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 14px;
+    }
+
+    .inline-form { display: flex; gap: 8px; }
+    .inline-form input { flex: 1; }
+
+    /* ボトムナビ */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 60;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 4px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .nav-btn .nav-icon { font-size: 19px; line-height: 1.1; }
+    .nav-btn.active { color: var(--primary); }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ローディング・トースト */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.92);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    #loading-overlay.show { display: flex; }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 4px solid #e2e8f0;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 150;
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .help-text { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .row-gap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .cloud-box {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text">スプレッドシートと同期中...</div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">QR</span>
+        <span>QR提出物チェッカー</span>
+      </div>
+      <div class="header-actions">
+        <span id="sync-badge" class="sync-badge local" onclick="switchTab('settings')" title="連携設定を開く">💾 ローカル保存</span>
+        <button id="sound-toggle-btn" class="icon-btn" onclick="toggleSound()">🔊 音ON</button>
+        <button id="privacy-toggle-btn" class="icon-btn" onclick="togglePrivacy()">👤 氏名表示</button>
+        <button class="icon-btn" onclick="reloadFromServer()" title="最新データを再読込">🔄</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 未連携時の案内バナー -->
+    <div id="setup-banner" class="setup-banner">
+      <span>☁️ スプレッドシート連携がまだ未設定です（現在は端末内のみ保存）。</span>
+      <button class="btn btn-primary btn-sm" onclick="switchTab('settings')">⚙️ 連携設定をする</button>
+    </div>
+
+    <!-- ========== タブ1: チェック ========== -->
+    <section id="tab-check" class="tab-pane active">
+      <div class="card">
+        <div class="selector-grid">
+          <div class="field">
+            <label for="select-class">クラス</label>
+            <select id="select-class" onchange="onSelectorChange()"></select>
+          </div>
+          <div class="field">
+            <label for="select-item">提出物</label>
+            <select id="select-item" onchange="onSelectorChange()"></select>
+          </div>
+          <div class="field date-field">
+            <label for="select-date">提出日</label>
+            <input type="date" id="select-date" onchange="onSelectorChange()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">在籍人数</div>
+            <div id="stat-total" class="stat-value total">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">提出済み</div>
+            <div id="stat-done" class="stat-value done">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">未提出</div>
+            <div id="stat-missing" class="stat-value missing">0</div>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progress-rate" class="progress-rate">提出率 0.0%</span>
+          <span id="progress-sub" class="progress-sub">遅れ 0人 ・ 欠席 0人</span>
+        </div>
+      </div>
+
+      <div class="scanner-card">
+        <div class="scanner-header">
+          <div class="scanner-title">📷 一括読み取りモード</div>
+          <span id="scanner-engine-badge" class="engine-badge">待機中</span>
+        </div>
+        <div class="scanner-actions">
+          <button id="btn-start-camera" class="btn btn-primary" onclick="startCamera()">🎥 カメラで一括読み取り</button>
+          <label class="btn btn-secondary" style="margin:0;">
+            📸 写真から一括認識
+            <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoUpload(event)" />
+          </label>
+        </div>
+
+        <div id="camera-stage" class="camera-stage">
+          <video id="camera-video" playsinline autoplay muted></video>
+          <canvas id="camera-overlay"></canvas>
+        </div>
+        <div id="camera-controls" class="camera-controls" style="display:none;">
+          <button class="btn btn-secondary btn-sm" onclick="switchCameraFacing()">🔄 カメラ切替</button>
+          <button class="btn btn-danger btn-sm" onclick="stopCamera()">⏹ 読み取り終了</button>
+        </div>
+
+        <div id="photo-stage" class="camera-stage">
+          <canvas id="photo-canvas"></canvas>
+        </div>
+        <div id="photo-controls" class="camera-controls" style="display:none;">
+          <button class="btn btn-secondary btn-sm" onclick="closePhotoResult()">✕ プレビューを閉じる</button>
+        </div>
+
+        <div id="scan-summary" class="scan-summary">
+          <div id="scan-summary-text">✓ 0件のQRコードを認識</div>
+          <div id="scan-chips" class="scan-chips"></div>
+        </div>
+
+        <div class="scanner-note">
+          ※ ノートを並べてカメラをかざすだけで複数のQRを同時認識します（重複登録防止・効果音付き）。たくさん並べた場合は「写真から一括認識」も高精度で便利です。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="grid-toolbar">
+          <div>
+            <div class="card-title" style="margin-bottom:4px;">提出状況（番号タップで切替）</div>
+            <div class="legend">
+              <span><i class="dot done"></i>済</span>
+              <span><i class="dot none"></i>未</span>
+              <span><i class="dot late"></i>遅</span>
+              <span><i class="dot absent"></i>欠</span>
+            </div>
+          </div>
+          <div class="row-gap">
+            <button class="btn btn-light btn-sm" onclick="markAllStatus('done')">全員「済」</button>
+            <button class="btn btn-light btn-sm" onclick="markAllStatus('none')">リセット</button>
+          </div>
+        </div>
+        <div id="student-grid-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>未提出者一覧</span>
+          <button class="btn btn-light btn-sm" onclick="copyMissingList()">📋 コピー</button>
+        </div>
+        <div id="missing-list-box" class="missing-box">在籍人数が0人です。設定タブから人数を登録してください。</div>
+      </div>
+    </section>
+
+    <!-- ========== タブ2: QRラベル印刷 ========== -->
+    <section id="tab-print" class="tab-pane">
+      <div class="card">
+        <div class="card-title">🖨️ QRラベル発行・A4印刷</div>
+        <div class="selector-grid" style="margin-bottom:12px;">
+          <div class="field">
+            <label for="print-class">クラス</label>
+            <select id="print-class" onchange="renderQrPreview()"></select>
+          </div>
+          <div class="field">
+            <label for="print-item">提出物</label>
+            <select id="print-item" onchange="renderQrPreview()"></select>
+          </div>
+          <div class="field date-field">
+            <label for="print-qr-mode">QRの種別</label>
+            <select id="print-qr-mode" onchange="renderQrPreview()">
+              <option value="item">提出物専用QR（この提出物のみ）</option>
+              <option value="common">クラス共通QR（全提出物に流用可）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-gap" style="justify-content:space-between; margin-bottom:10px;">
+          <div class="row-gap">
+            <select id="print-layout" style="width:auto;" onchange="renderQrPreview()">
+              <option value="40">A4 40面（5列×8行・小さめ）</option>
+              <option value="24">A4 24面（4列×6行・標準）</option>
+            </select>
+            <label style="font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" id="print-show-name" onchange="renderQrPreview()" />
+              ラベル文字に氏名を表示
+            </label>
+          </div>
+          <button class="btn btn-primary" onclick="openPrintWindow()">🖨️ A4印刷 / PDF保存</button>
+        </div>
+
+        <div class="help-text">
+          🔒 個人情報保護設計：QRコードのデータ内部には生徒の氏名を一切含めず、クラスID・提出物ID・出席番号のみを格納します。
+        </div>
+        <div id="print-sheet-count" class="help-text" style="font-weight:700; color:var(--primary-dark);"></div>
+        <div id="qr-preview-container"></div>
+      </div>
+    </section>
+
+    <!-- ========== タブ3: 履歴・出力 ========== -->
+    <section id="tab-history" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>📅 提出履歴</span>
+          <button class="btn btn-primary btn-sm" onclick="exportCsv()">📥 CSVダウンロード</button>
+        </div>
+        <div class="help-text" style="margin-bottom:10px;">
+          ※ スプレッドシート連携中は「提出記録一覧」シートにも自動で全データが書き出されます。
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th>クラス</th>
+                <th>提出物</th>
+                <th>済/人数</th>
+                <th>未提出</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== タブ4: 設定 ========== -->
+    <section id="tab-settings" class="tab-pane">
+      <!-- スプレッドシート連携設定 -->
+      <div class="card">
+        <div class="card-title">☁️ スプレッドシート自動保存（GAS連携設定）</div>
+        <div class="cloud-box">
+          <div class="field" style="margin-bottom:10px;">
+            <label for="gas-url-input">GAS ウェブアプリ URL（末尾が /exec のURL）</label>
+            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/xxxxx/exec" />
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="gas-pass-input">合言葉（Code.gs の APP_PASSCODE）</label>
+            <input type="password" id="gas-pass-input" placeholder="例：1234" />
+          </div>
+          <div class="row-gap">
+            <button class="btn btn-primary btn-sm" onclick="connectAndLoadGas()">🔗 保存してスプレッドシートと接続</button>
+            <button class="btn btn-light btn-sm" onclick="saveToServer(true)">☁️ 今すぐ手動保存</button>
+            <button class="btn btn-light btn-sm" onclick="reloadFromServer()">🔄 最新データを読込</button>
+          </div>
+          <div id="last-saved-info" class="help-text">接続状態：未設定</div>
+        </div>
+        <div class="help-text">
+          ※ URLと合言葉はお使いのスマホ・PC内だけに安全に保存されます（GitHubには公開されません）。一度接続すれば、次回からは自動でスプレッドシートの最新データを読み込みます。
+        </div>
+      </div>
+
+      <!-- クラス・名簿管理 -->
+      <div class="card">
+        <div class="card-title">🏫 クラス・名簿管理</div>
+        <div class="help-text" style="margin-bottom:12px;">
+          担任クラスや各教科の担当クラスを複数登録できます。入力した内容は自動で保存されます。
+        </div>
+
+        <div class="inline-form" style="margin-bottom:14px;">
+          <input type="text" id="new-class-name" placeholder="例：1年4組、2年1組" />
+          <button class="btn btn-primary" onclick="addClass()">＋ クラス追加</button>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label for="edit-class-select">編集するクラスを選択</label>
+          <select id="edit-class-select" onchange="loadClassEditor()"></select>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 120px; gap:10px; margin-bottom:10px;">
+          <div class="field">
+            <label for="edit-class-name">クラス名</label>
+            <input type="text" id="edit-class-name" />
+          </div>
+          <div class="field">
+            <label for="edit-class-count">在籍人数（0〜50）</label>
+            <input type="number" id="edit-class-count" min="0" max="50" value="0" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label for="edit-class-names">名簿（1行に1人・出席番号順・省略可）</label>
+          <textarea id="edit-class-names" rows="6" placeholder="1番の氏名&#10;2番の氏名&#10;3番の氏名&#10;（スプレッドシートの名簿列をそのまま貼り付けできます）"></textarea>
+        </div>
+
+        <div class="row-gap" style="justify-content:space-between;">
+          <div class="row-gap">
+            <button class="btn btn-primary btn-sm" onclick="saveClassEditor()">💾 クラス設定を保存</button>
+            <button class="btn btn-light btn-sm" onclick="syncCountFromRoster()">名簿の行数から人数を自動設定</button>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="deleteSelectedClass()">このクラスを削除</button>
+        </div>
+      </div>
+
+      <!-- 提出物管理 -->
+      <div class="card">
+        <div class="card-title">📚 提出物の管理</div>
+        <div class="inline-form">
+          <input type="text" id="new-item-name" placeholder="例：体育ファイル、英語ワーク、プリント" />
+          <button class="btn btn-primary" onclick="addItem()">＋ 追加</button>
+        </div>
+        <div id="item-pill-list" class="pill-list"></div>
+      </div>
+
+      <!-- バックアップ -->
+      <div class="card">
+        <div class="card-title">📦 バックアップ・復元</div>
+        <div class="row-gap">
+          <button class="btn btn-light btn-sm" onclick="downloadBackupJson()">📥 バックアップ保存(JSON)</button>
+          <label class="btn btn-light btn-sm" style="margin:0;">
+            📤 バックアップから復元
+            <input type="file" accept="application/json" style="display:none;" onchange="restoreBackupJson(event)" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="check" onclick="switchTab('check')">
+      <span class="nav-icon">📷</span><span>チェック</span>
+    </button>
+    <button class="nav-btn" data-tab="print" onclick="switchTab('print')">
+      <span class="nav-icon">🖨️</span><span>QR印刷</span>
+    </button>
+    <button class="nav-btn" data-tab="history" onclick="switchTab('history')">
+      <span class="nav-icon">📅</span><span>履歴</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <span class="nav-icon">⚙️</span><span>設定</span>
+    </button>
+  </nav>
+
+  <div id="toast"></div>
+
+  <script>
+    const STATE_STORAGE_KEY = 'qr_checker_gh_state_v1';
+    const CONFIG_STORAGE_KEY = 'qr_checker_gh_config_v1';
+
+    let appState = null;
+    let gasConfig = { url: '', pass: '' };
+    let saveTimer = null;
+    let isSaving = false;
+    let pendingSave = false;
+
+    // カメラ・スキャン関連
+    let videoStream = null;
+    let cameraFacing = 'environment';
+    let scanLoopId = null;
+    let barcodeDetector = null;
+    let sessionRecognizedSet = new Set();
+    let audioCtx = null;
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getNowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function buildInitialState() {
+      return {
+        version: 1,
+        classes: [
+          { id: 'c_1_1', name: '1年1組', count: 0, names: [] },
+          { id: 'c_1_2', name: '1年2組', count: 0, names: [] },
+          { id: 'c_1_3', name: '1年3組', count: 0, names: [] }
+        ],
+        items: [
+          { id: 'i_seikatsu', name: '生活ノート' },
+          { id: 'i_seiseki', name: '成績ファイル' }
+        ],
+        records: {},
+        ui: {
+          selectedClassId: 'c_1_1',
+          selectedItemId: 'i_seikatsu',
+          soundEnabled: true,
+          showNames: true
+        }
+      };
+    }
+
+    function normalizeState(raw) {
+      const base = buildInitialState();
+      if (!raw || typeof raw !== 'object') return base;
+      const merged = {
+        version: 1,
+        classes: Array.isArray(raw.classes) && raw.classes.length ? raw.classes : base.classes,
+        items: Array.isArray(raw.items) && raw.items.length ? raw.items : base.items,
+        records: raw.records && typeof raw.records === 'object' ? raw.records : {},
+        ui: Object.assign({}, base.ui, raw.ui || {})
+      };
+      if (!merged.classes.some(c => c.id === merged.ui.selectedClassId)) {
+        merged.ui.selectedClassId = merged.classes[0].id;
+      }
+      if (!merged.items.some(i => i.id === merged.ui.selectedItemId)) {
+        merged.ui.selectedItemId = merged.items[0].id;
+      }
+      return merged;
+    }
+
+    function loadGasConfig() {
+      try {
+        const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          gasConfig.url = String(parsed.url || '').trim();
+          gasConfig.pass = String(parsed.pass || '').trim();
+        }
+      } catch (e) {}
+      document.getElementById('gas-url-input').value = gasConfig.url;
+      document.getElementById('gas-pass-input').value = gasConfig.pass;
+    }
+
+    function isCloudConfigured() {
+      return Boolean(gasConfig.url && gasConfig.url.startsWith('https://'));
+    }
+
+    function updateSetupBanner() {
+      const banner = document.getElementById('setup-banner');
+      banner.classList.toggle('show', !isCloudConfigured());
+    }
+
+    // ========== 起動処理 ==========
+    window.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('select-date').value = getTodayStr();
+
+      if ('BarcodeDetector' in window) {
+        try {
+          barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) {
+          barcodeDetector = null;
+        }
+      }
+
+      loadGasConfig();
+      updateSetupBanner();
+
+      // まずローカルから即座に復元
+      try {
+        const localSaved = localStorage.getItem(STATE_STORAGE_KEY);
+        appState = localSaved ? normalizeState(JSON.parse(localSaved)) : buildInitialState();
+      } catch (e) {
+        appState = buildInitialState();
+      }
+      renderAll();
+
+      // GAS連携済みならスプレッドシートから最新データを同期
+      if (isCloudConfigured()) {
+        await fetchFromServer(false);
+      } else {
+        updateSyncBadge('local', '💾 ローカル保存');
+        updateLastSavedInfo('未連携（設定タブからGAS URLを入力してください）');
+      }
+    });
+
+    // ========== GAS API 通信（fetch） ==========
+    async function connectAndLoadGas() {
+      const url = document.getElementById('gas-url-input').value.trim();
+      const pass = document.getElementById('gas-pass-input').value.trim();
+
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        showToast('GASのウェブアプリURL（https://script.google.com/...）を入力してください');
+        return;
+      }
+      if (!pass) {
+        showToast('合言葉（APP_PASSCODE）を入力してください');
+        return;
+      }
+
+      gasConfig = { url, pass };
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(gasConfig));
+      updateSetupBanner();
+
+      await fetchFromServer(true);
+    }
+
+    async function fetchFromServer(showNotice) {
+      if (!isCloudConfigured()) {
+        if (showNotice) showToast('設定タブでGAS URLを登録してください');
+        return;
+      }
+
+      setLoading(true, 'スプレッドシートから読み込み中...');
+      updateSyncBadge('saving', '☁️ 読込中...');
+
+      try {
+        const sep = gasConfig.url.includes('?') ? '&' : '?';
+        const reqUrl = `${gasConfig.url}${sep}action=load&pass=${encodeURIComponent(gasConfig.pass)}&_t=${Date.now()}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+
+        if (!json.ok) {
+          throw new Error(json.error || '接続に失敗しました');
+        }
+
+        if (json.exists && json.data) {
+          appState = normalizeState(JSON.parse(json.data));
+          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
+          renderAll();
+          updateSyncBadge('saved', '☁️ 保存済み');
+          updateLastSavedInfo(`接続OK・最終保存：${json.updatedAt || '確認済み'}`);
+          if (showNotice) showToast('スプレッドシートと接続し、データを読み込みました');
+        } else {
+          // シートが空の場合は現在の初期データまたは入力済みデータを保存
+          setLoading(false);
+          await saveToServer(showNotice);
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+        updateSyncBadge('error', '⚠️ 接続エラー');
+        updateLastSavedInfo(`エラー：${err.message}`);
+        showToast('接続エラー：URL・パスコード・GASの「全員公開」を確認してください');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function reloadFromServer() {
+      stopCamera();
+      if (!isCloudConfigured()) {
+        showToast('スプレッドシート未連携です（設定タブから設定できます）');
+        return;
+      }
+      fetchFromServer(true);
+    }
+
+    function scheduleSave() {
+      try {
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+
+      if (!isCloudConfigured()) {
+        updateSyncBadge('local', '💾 ローカル保存');
+        return;
+      }
+
+      updateSyncBadge('saving', '⏳ 保存中...');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveToServer(false);
+      }, 650);
+    }
+
+    async function saveToServer(showNotice) {
+      clearTimeout(saveTimer);
+      try {
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+
+      if (!isCloudConfigured()) {
+        if (showNotice) showToast('端末内に保存しました（スプレッドシート連携は設定タブへ）');
+        return;
+      }
+
+      if (isSaving) {
+        pendingSave = true;
+        return;
+      }
+
+      isSaving = true;
+      updateSyncBadge('saving', '☁️ 保存中...');
+
+      try {
+        const res = await fetch(gasConfig.url, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'save',
+            pass: gasConfig.pass,
+            data: JSON.stringify(appState)
+          })
+        });
+        const json = await res.json();
+        if (!json.ok) {
+          throw new Error(json.error || '保存に失敗しました');
+        }
+        updateSyncBadge('saved', '☁️ 保存済み');
+        updateLastSavedInfo(`接続OK・最終保存：${json.savedAt || getNowTimeStr()}`);
+        if (showNotice) showToast('スプレッドシートに保存しました');
+      } catch (err) {
+        console.error(err);
+        updateSyncBadge('error', '⚠️ 保存失敗');
+        updateLastSavedInfo(`保存エラー：${err.message}`);
+        if (showNotice) showToast('保存に失敗しました：' + err.message);
+      } finally {
+        isSaving = false;
+        if (pendingSave) {
+          pendingSave = false;
+          saveToServer(false);
+        }
+      }
+    }
+
+    function updateSyncBadge(type, text) {
+      const el = document.getElementById('sync-badge');
+      if (!el) return;
+      el.className = 'sync-badge' + (type === 'saving' ? ' saving' : type === 'error' ? ' error' : type === 'local' ? ' local' : '');
+      el.textContent = text;
+    }
+
+    function updateLastSavedInfo(msg) {
+      const el = document.getElementById('last-saved-info');
+      if (el) el.textContent = msg;
+    }
+
+    function setLoading(flag, text) {
+      const overlay = document.getElementById('loading-overlay');
+      if (text) document.getElementById('loading-text').textContent = text;
+      overlay.classList.toggle('show', flag);
+    }
+
+    // ========== UI 共通 ==========
+    function switchTab(tabName) {
+      if (tabName !== 'check') stopCamera();
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+
+      if (tabName === 'print') renderQrPreview();
+      if (tabName === 'history') renderHistory();
+      if (tabName === 'settings') renderSettings();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      unlockAudio();
+      appState.ui.soundEnabled = !appState.ui.soundEnabled;
+      updateHeaderButtons();
+      scheduleSave();
+      if (appState.ui.soundEnabled) playBeep();
+    }
+
+    function togglePrivacy() {
+      appState.ui.showNames = !appState.ui.showNames;
+      updateHeaderButtons();
+      renderCheckView();
+      scheduleSave();
+    }
+
+    function updateHeaderButtons() {
+      const sBtn = document.getElementById('sound-toggle-btn');
+      sBtn.textContent = appState.ui.soundEnabled ? '🔊 音ON' : '🔇 音OFF';
+      sBtn.classList.toggle('active', !appState.ui.soundEnabled);
+
+      const pBtn = document.getElementById('privacy-toggle-btn');
+      pBtn.textContent = appState.ui.showNames ? '👤 氏名表示' : '🔒 氏名非表示';
+      pBtn.classList.toggle('active', !appState.ui.showNames);
+    }
+
+    function playBeep() {
+      if (!appState.ui.soundEnabled) return;
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1320, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.13);
+      } catch (e) {}
+    }
+
+    // ========== データ取得ヘルパー ==========
+    function getSelectedClass() {
+      return appState.classes.find(c => c.id === appState.ui.selectedClassId) || appState.classes[0];
+    }
+
+    function getSelectedItem() {
+      return appState.items.find(i => i.id === appState.ui.selectedItemId) || appState.items[0];
+    }
+
+    function getCurrentRecordKey() {
+      const dateStr = document.getElementById('select-date').value || getTodayStr();
+      const cls = getSelectedClass();
+      const item = getSelectedItem();
+      return `${dateStr}__${cls.id}__${item.id}`;
+    }
+
+    function getCurrentDayRecord() {
+      const key = getCurrentRecordKey();
+      if (!appState.records[key]) appState.records[key] = {};
+      return appState.records[key];
+    }
+
+    function populateAllSelectors() {
+      const classOptions = appState.classes.map(c =>
+        `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}（${c.count}人）</option>`
+      ).join('');
+      const itemOptions = appState.items.map(i =>
+        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`
+      ).join('');
+
+      ['select-class', 'print-class', 'edit-class-select'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = classOptions;
+        if (id === 'select-class') el.value = appState.ui.selectedClassId;
+        else if (prev && appState.classes.some(c => c.id === prev)) el.value = prev;
+        else el.value = appState.ui.selectedClassId;
+      });
+
+      ['select-item', 'print-item'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = itemOptions;
+        if (id === 'select-item') el.value = appState.ui.selectedItemId;
+        else if (prev && appState.items.some(i => i.id === prev)) el.value = prev;
+        else el.value = appState.ui.selectedItemId;
+      });
+    }
+
+    function onSelectorChange() {
+      appState.ui.selectedClassId = document.getElementById('select-class').value;
+      appState.ui.selectedItemId = document.getElementById('select-item').value;
+      sessionRecognizedSet.clear();
+      updateScanSummaryUI();
+      renderCheckView();
+      scheduleSave();
+    }
+
+    function renderAll() {
+      updateHeaderButtons();
+      populateAllSelectors();
+      renderCheckView();
+      renderSettings();
+    }
+
+    // ========== チェック画面描画 ==========
+    function renderCheckView() {
+      const cls = getSelectedClass();
+      const total = Number(cls.count) || 0;
+      const rec = getCurrentDayRecord();
+
+      let doneCount = 0;
+      let lateCount = 0;
+      let absentCount = 0;
+      const missingNums = [];
+
+      for (let num = 1; num <= total; num++) {
+        const st = (rec[String(num)] && rec[String(num)].status) || 'none';
+        if (st === 'done') doneCount++;
+        else if (st === 'late') lateCount++;
+        else if (st === 'absent') absentCount++;
+        else missingNums.push(num);
+      }
+
+      const submittedTotal = doneCount + lateCount;
+      const missingCount = missingNums.length;
+      const rate = total > 0 ? ((submittedTotal / total) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-done').textContent = submittedTotal;
+      document.getElementById('stat-missing').textContent = missingCount;
+      document.getElementById('progress-fill').style.width = `${rate}%`;
+      document.getElementById('progress-rate').textContent = `提出率 ${rate}%`;
+      document.getElementById('progress-sub').textContent = `遅れ ${lateCount}人 ・ 欠席 ${absentCount}人`;
+
+      const gridWrap = document.getElementById('student-grid-container');
+      if (total <= 0) {
+        gridWrap.innerHTML = `
+          <div class="empty-state">
+            <p>${escapeHtml(cls.name)}の在籍人数がまだ「0人」です。</p>
+            <button class="btn btn-primary btn-sm" onclick="goToClassSettings()">⚙️ クラスの人数を設定する</button>
+          </div>
+        `;
+      } else {
+        const statusText = { none: '未', done: '済', late: '遅', absent: '欠' };
+        let html = '<div class="student-grid">';
+        for (let num = 1; num <= total; num++) {
+          const st = (rec[String(num)] && rec[String(num)].status) || 'none';
+          const name = (cls.names && cls.names[num - 1]) ? cls.names[num - 1] : '';
+          html += `
+            <div class="student-cell status-${st}" onclick="cycleStudentStatus(${num})">
+              <div class="cell-num">${num}</div>
+              <div class="cell-status">${statusText[st]}</div>
+              ${appState.ui.showNames && name ? `<div class="cell-name">${escapeHtml(name)}</div>` : ''}
+            </div>
+          `;
+        }
+        html += '</div>';
+        gridWrap.innerHTML = html;
+      }
+
+      const missingBox = document.getElementById('missing-list-box');
+      if (total <= 0) {
+        missingBox.className = 'missing-box';
+        missingBox.textContent = '在籍人数が0人です。設定タブから人数を登録してください。';
+      } else if (missingNums.length === 0) {
+        missingBox.className = 'missing-box all-done';
+        missingBox.textContent = '🎉 未提出者はいません（全員チェック完了）';
+      } else {
+        missingBox.className = 'missing-box';
+        const formatted = missingNums.map(n => {
+          const name = (cls.names && cls.names[n - 1]) ? cls.names[n - 1] : '';
+          return (appState.ui.showNames && name) ? `${n}番(${name})` : `${n}番`;
+        });
+        missingBox.textContent = `未提出（${missingNums.length}人）：` + formatted.join('・');
+      }
+    }
+
+    function goToClassSettings() {
+      switchTab('settings');
+      document.getElementById('edit-class-select').value = appState.ui.selectedClassId;
+      loadClassEditor();
+      document.getElementById('edit-class-count').focus();
+    }
+
+    function cycleStudentStatus(num) {
+      unlockAudio();
+      const order = ['none', 'done', 'late', 'absent'];
+      const rec = getCurrentDayRecord();
+      const cur = (rec[String(num)] && rec[String(num)].status) || 'none';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      rec[String(num)] = { status: next, time: next === 'none' ? '' : getNowTimeStr() };
+      if (next === 'done') playBeep();
+      renderCheckView();
+      scheduleSave();
+    }
+
+    function markAllStatus(targetStatus) {
+      const cls = getSelectedClass();
+      if (cls.count <= 0) return;
+      const label = targetStatus === 'done' ? '全員を「済」にしますか？' : 'この日の記録をすべて「未」に戻しますか？';
+      if (!confirm(label)) return;
+      const rec = getCurrentDayRecord();
+      const now = targetStatus === 'none' ? '' : getNowTimeStr();
+      for (let num = 1; num <= cls.count; num++) {
+        rec[String(num)] = { status: targetStatus, time: now };
+      }
+      renderCheckView();
+      scheduleSave();
+      showToast(targetStatus === 'done' ? '全員を「済」にしました' : '記録をリセットしました');
+    }
+
+    function copyMissingList() {
+      const cls = getSelectedClass();
+      const item = getSelectedItem();
+      const dateStr = document.getElementById('select-date').value || getTodayStr();
+      const text = `${dateStr} ${cls.name}【${item.name}】\n` + document.getElementById('missing-list-box').textContent;
+      navigator.clipboard.writeText(text)
+        .then(() => showToast('未提出リストをコピーしました'))
+        .catch(() => showToast('コピーに失敗しました'));
+    }
+
+    // ========== ライブカメラ & 写真 QR一括スキャン ==========
+    function setScannerBadge(text) {
+      const el = document.getElementById('scanner-engine-badge');
+      if (el) el.textContent = text;
+    }
+
+    async function startCamera() {
+      unlockAudio();
+      const cls = getSelectedClass();
+      if (cls.count <= 0) {
+        showToast('先に設定タブでクラスの人数を登録してください');
+        return;
+      }
+      closePhotoResult();
+      stopCamera();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('このブラウザはライブカメラ非対応です。「写真から一括認識」をお使いください。');
+        return;
+      }
+
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: cameraFacing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        const video = document.getElementById('camera-video');
+        video.srcObject = videoStream;
+        await video.play();
+
+        document.getElementById('camera-stage').classList.add('active');
+        document.getElementById('camera-controls').style.display = 'flex';
+        setScannerBadge(barcodeDetector ? '高速一括スキャン稼働中' : '多重QRスキャン稼働中');
+        sessionRecognizedSet.clear();
+        updateScanSummaryUI();
+        runScanLoop();
+      } catch (err) {
+        console.error(err);
+        setScannerBadge('カメラ許可なし');
+        showToast('カメラへのアクセスを許可してください（設定から許可できます）');
+      }
+    }
+
+    function stopCamera() {
+      if (scanLoopId) {
+        cancelAnimationFrame(scanLoopId);
+        scanLoopId = null;
+      }
+      if (videoStream) {
+        videoStream.getTracks().forEach(t => t.stop());
+        videoStream = null;
+      }
+      const stage = document.getElementById('camera-stage');
+      if (stage) stage.classList.remove('active');
+      const ctrl = document.getElementById('camera-controls');
+      if (ctrl) ctrl.style.display = 'none';
+      setScannerBadge('待機中');
+    }
+
+    function switchCameraFacing() {
+      cameraFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+      startCamera();
+    }
+
+    let lastFrameScanTime = 0;
+    let isScanningFrame = false;
+
+    async function runScanLoop(timestamp) {
+      if (!videoStream) return;
+      const video = document.getElementById('camera-video');
+      const overlay = document.getElementById('camera-overlay');
+
+      if (!isScanningFrame && video.readyState === video.HAVE_ENOUGH_DATA && (!timestamp || timestamp - lastFrameScanTime > 150)) {
+        isScanningFrame = true;
+        lastFrameScanTime = timestamp || performance.now();
+
+        try {
+          overlay.width = video.videoWidth;
+          overlay.height = video.videoHeight;
+          const oCtx = overlay.getContext('2d');
+          oCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+          const detected = await detectMultipleQRsFromSource(video, video.videoWidth, video.videoHeight, 12, 1280);
+          if (detected.length > 0) {
+            drawDetectedBoxes(oCtx, detected);
+            applyDetectedQRs(detected);
+          }
+        } catch (e) {
+          console.error(e);
+        } finally {
+          isScanningFrame = false;
+        }
+      }
+      scanLoopId = requestAnimationFrame(runScanLoop);
+    }
+
+    async function handlePhotoUpload(event) {
+      unlockAudio();
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const cls = getSelectedClass();
+      if (cls.count <= 0) {
+        showToast('先に設定タブでクラスの人数を登録してください');
+        return;
+      }
+
+      stopCamera();
+      setScannerBadge('写真から一括解析中...');
+
+      const img = new Image();
+      img.onload = async () => {
+        const maxDim = 2000;
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (Math.max(w, h) > maxDim) {
+          const ratio = maxDim / Math.max(w, h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const canvas = document.getElementById('photo-canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        document.getElementById('photo-stage').classList.add('active');
+        document.getElementById('photo-controls').style.display = 'flex';
+
+        const detected = await detectMultipleQRsFromSource(canvas, w, h, 40, 2000);
+        drawDetectedBoxes(ctx, detected);
+        const added = applyDetectedQRs(detected);
+
+        setScannerBadge(`写真解析完了（${detected.length}件検出）`);
+        if (detected.length === 0) {
+          showToast('QRコードが見つかりませんでした。もう少し近づけて撮影してください。');
+        } else {
+          showToast(`${detected.length}件のQRを認識（新規登録 ${added}件）`);
+        }
+      };
+      img.src = URL.createObjectURL(file);
+    }
+
+    function closePhotoResult() {
+      document.getElementById('photo-stage').classList.remove('active');
+      document.getElementById('photo-controls').style.display = 'none';
+      setScannerBadge('待機中');
+    }
+
+    /**
+     * BarcodeDetector（対応端末）＋ jsQR多重マスキングスキャンで複数QRを同時検出
+     */
+    async function detectMultipleQRsFromSource(source, origW, origH, maxCount, maxWorkDim) {
+      const results = [];
+      const seenValues = new Set();
+
+      // 1. ネイティブ BarcodeDetector（Android Chrome 等で超高速・複数同時認識）
+      if (barcodeDetector) {
+        try {
+          const codes = await barcodeDetector.detect(source);
+          codes.forEach(c => {
+            if (c.rawValue && !seenValues.has(c.rawValue)) {
+              seenValues.add(c.rawValue);
+              results.push({ rawValue: c.rawValue, points: c.cornerPoints || [] });
+            }
+          });
+          if (results.length > 0) return results;
+        } catch (e) {}
+      }
+
+      // 2. jsQR による多重マスキングスキャン（iPhone Safari 等でも複数同時認識）
+      if (typeof jsQR === 'function') {
+        const scale = Math.max(origW, origH) > maxWorkDim ? (maxWorkDim / Math.max(origW, origH)) : 1;
+        const workW = Math.round(origW * scale);
+        const workH = Math.round(origH * scale);
+
+        const work = document.createElement('canvas');
+        work.width = workW;
+        work.height = workH;
+        const wCtx = work.getContext('2d', { willReadFrequently: true });
+        wCtx.drawImage(source, 0, 0, workW, workH);
+
+        for (let iter = 0; iter < maxCount; iter++) {
+          const imgData = wCtx.getImageData(0, 0, workW, workH);
+          const code = jsQR(imgData.data, workW, workH, { inversionAttempts: 'dontInvert' });
+          if (!code || !code.data) break;
+
+          const loc = code.location;
+          const workPts = [
+            loc.topLeftCorner,
+            loc.topRightCorner,
+            loc.bottomRightCorner,
+            loc.bottomLeftCorner
+          ];
+          const origPts = workPts.map(p => ({ x: p.x / scale, y: p.y / scale }));
+
+          if (!seenValues.has(code.data)) {
+            seenValues.add(code.data);
+            results.push({ rawValue: code.data, points: origPts });
+          }
+
+          // 検出済みQRを白塗りして、同じフレーム内の別のQRを続けて探す
+          wCtx.fillStyle = '#ffffff';
+          wCtx.beginPath();
+          wCtx.moveTo(workPts[0].x, workPts[0].y);
+          workPts.slice(1).forEach(p => wCtx.lineTo(p.x, p.y));
+          wCtx.closePath();
+          wCtx.fill();
+        }
+      }
+      return results;
+    }
+
+    function parseQrPayload(raw) {
+      const parts = String(raw || '').split('|');
+      if (parts.length !== 4 || parts[0] !== 'QRC1') return null;
+      const num = parseInt(parts[3], 10);
+      if (isNaN(num) || num <= 0) return null;
+      return { classId: parts[1], itemId: parts[2], num };
+    }
+
+    function drawDetectedBoxes(ctx, detectedList) {
+      detectedList.forEach(item => {
+        const pts = item.points;
+        if (!pts || pts.length < 4) return;
+        const parsed = parseQrPayload(item.rawValue);
+        ctx.strokeStyle = parsed ? '#10b981' : '#f59e0b';
+        ctx.lineWidth = Math.max(4, Math.round(ctx.canvas.width / 180));
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.stroke();
+
+        if (parsed) {
+          const label = `${parsed.num}番 ✓`;
+          const fontSize = Math.max(18, Math.round(ctx.canvas.width / 34));
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          const tw = ctx.measureText(label).width;
+          const bx = pts[0].x;
+          const by = Math.max(fontSize + 8, pts[0].y - 8);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(bx, by - fontSize - 4, tw + 16, fontSize + 10);
+          ctx.fillStyle = '#052e16';
+          ctx.fillText(label, bx + 8, by - 2);
+        }
+      });
+    }
+
+    function applyDetectedQRs(detectedList) {
+      const cls = getSelectedClass();
+      const item = getSelectedItem();
+      const rec = getCurrentDayRecord();
+      let newlyMarked = 0;
+
+      detectedList.forEach(d => {
+        const parsed = parseQrPayload(d.rawValue);
+        if (!parsed) return;
+
+        if (parsed.classId !== cls.id) {
+          const other = appState.classes.find(c => c.id === parsed.classId);
+          showToast(`別クラス（${other ? other.name : '不明'}）のQRです`);
+          return;
+        }
+        if (parsed.itemId !== 'ALL' && parsed.itemId !== item.id) {
+          const otherItem = appState.items.find(i => i.id === parsed.itemId);
+          showToast(`別の提出物（${otherItem ? otherItem.name : '不明'}）のQRです`);
+          return;
+        }
+        if (parsed.num > cls.count) return;
+
+        sessionRecognizedSet.add(parsed.num);
+        const cur = rec[String(parsed.num)];
+        // 重複防止：既に「済」なら二重登録しない
+        if (!cur || cur.status !== 'done') {
+          rec[String(parsed.num)] = { status: 'done', time: getNowTimeStr() };
+          newlyMarked++;
+        }
+      });
+
+      if (newlyMarked > 0) {
+        playBeep();
+        renderCheckView();
+        scheduleSave();
+      }
+      updateScanSummaryUI();
+      return newlyMarked;
+    }
+
+    function updateScanSummaryUI() {
+      const box = document.getElementById('scan-summary');
+      const nums = Array.from(sessionRecognizedSet).sort((a, b) => a - b);
+      if (nums.length === 0) {
+        box.classList.remove('show');
+        return;
+      }
+      box.classList.add('show');
+      document.getElementById('scan-summary-text').textContent = `✓ ${nums.length}件のQRコードを認識`;
+      document.getElementById('scan-chips').innerHTML = nums.map(n => `<span class="scan-chip">${n}番 ✓</span>`).join('');
+    }
+
+    // ========== QRラベル生成 & A4印刷 ==========
+    function createQrSvg(payload) {
+      const qr = qrcode(0, 'M');
+      qr.addData(payload);
+      qr.make();
+      return qr.createSvgTag({ scalable: true, margin: 2 });
+    }
+
+    function buildPrintLabelsData() {
+      const classId = document.getElementById('print-class').value;
+      const itemId = document.getElementById('print-item').value;
+      const mode = document.getElementById('print-qr-mode').value;
+      const showName = document.getElementById('print-show-name').checked;
+      const cls = appState.classes.find(c => c.id === classId) || getSelectedClass();
+      const item = appState.items.find(i => i.id === itemId) || getSelectedItem();
+
+      const labels = [];
+      for (let num = 1; num <= cls.count; num++) {
+        const payload = `QRC1|${cls.id}|${mode === 'common' ? 'ALL' : item.id}|${num}`;
+        const name = (cls.names && cls.names[num - 1]) ? cls.names[num - 1] : '';
+        labels.push({
+          num,
+          className: cls.name,
+          itemName: mode === 'common' ? '全提出物共通' : item.name,
+          displayName: showName ? name : '',
+          svg: createQrSvg(payload)
+        });
+      }
+      return { cls, item, labels };
+    }
+
+    function renderQrPreview() {
+      const { cls, labels } = buildPrintLabelsData();
+      const perPage = Number(document.getElementById('print-layout').value) || 40;
+      const countEl = document.getElementById('print-sheet-count');
+      const wrap = document.getElementById('qr-preview-container');
+
+      if (labels.length === 0) {
+        countEl.textContent = '';
+        wrap.innerHTML = `
+          <div class="empty-state" style="margin-top:12px;">
+            <p>${escapeHtml(cls.name)}の在籍人数が「0人」のためQRラベルを作成できません。</p>
+            <button class="btn btn-primary btn-sm" onclick="goToClassSettings()">⚙️ クラスの人数を設定する</button>
+          </div>
+        `;
+        return;
+      }
+
+      const pages = Math.ceil(labels.length / perPage);
+      countEl.textContent = `出力枚数：全 ${labels.length}名分（A4用紙 ${pages}ページ）`;
+      wrap.innerHTML = `<div class="qr-grid-preview">` + labels.map(l => `
+        <div class="qr-label-card">
+          <div class="qr-label-meta">${escapeHtml(l.className)} / ${escapeHtml(l.itemName)}</div>
+          <div class="qr-label-num">${l.num}番 ${l.displayName ? escapeHtml(l.displayName) : ''}</div>
+          <div class="qr-label-svg">${l.svg}</div>
+        </div>
+      `).join('') + `</div>`;
+    }
+
+    function openPrintWindow() {
+      const { cls, labels } = buildPrintLabelsData();
+      if (labels.length === 0) {
+        showToast('先にクラスの人数を設定してください');
+        return;
+      }
+      const perPage = Number(document.getElementById('print-layout').value) || 40;
+      const cols = perPage === 40 ? 5 : 4;
+      const qrSize = perPage === 40 ? '21mm' : '28mm';
+      const cellHeight = perPage === 40 ? '33.5mm' : '44.5mm';
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('ポップアップがブロックされました。ブラウザのポップアップを許可してください。');
+        return;
+      }
+
+      const cardsHtml = labels.map(l => `
+        <div class="cell">
+          <div class="meta">${escapeHtml(l.className)}・${escapeHtml(l.itemName)}</div>
+          <div class="qr">${l.svg}</div>
+          <div class="num">${l.num}番${l.displayName ? ' ' + escapeHtml(l.displayName) : ''}</div>
+        </div>
+      `).join('');
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="ja">
+        <head>
+          <meta charset="UTF-8">
+          <title>QRラベル印刷 - ${escapeHtml(cls.name)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 8mm; }
+            body { margin: 0; font-family: sans-serif; color: #111; }
+            .no-print { padding: 10px; background: #0f172a; color: #fff; text-align: center; }
+            .no-print button { padding: 8px 18px; font-size: 14px; font-weight: bold; border-radius: 8px; border: none; background: #10b981; color: #fff; cursor: pointer; }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(${cols}, 1fr);
+              gap: 0;
+            }
+            .cell {
+              border: 0.3mm dashed #94a3b8;
+              height: ${cellHeight};
+              box-sizing: border-box;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              padding: 1.5mm;
+              break-inside: avoid;
+            }
+            .meta { font-size: 7.5pt; color: #475569; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+            .qr svg { width: ${qrSize}; height: ${qrSize}; display: block; margin: 1mm 0; }
+            .num { font-size: 9.5pt; font-weight: bold; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+            @media print { .no-print { display: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="no-print">
+            <button onclick="window.print()">🖨️ このA4シートを印刷 / PDF保存</button>
+          </div>
+          <div class="grid">${cardsHtml}</div>
+          <script>setTimeout(() => window.print(), 350);<\/script>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // ========== 履歴 & CSV出力 ==========
+    function renderHistory() {
+      const tbody = document.getElementById('history-tbody');
+      const keys = Object.keys(appState.records).sort().reverse();
+      const rows = [];
+
+      keys.forEach(key => {
+        const [dateStr, classId, itemId] = key.split('__');
+        const cls = appState.classes.find(c => c.id === classId);
+        const item = appState.items.find(i => i.id === itemId);
+        if (!cls || !item || cls.count <= 0) return;
+
+        const dayRec = appState.records[key] || {};
+        let done = 0;
+        let hasRecord = false;
+        for (let n = 1; n <= cls.count; n++) {
+          const st = (dayRec[String(n)] && dayRec[String(n)].status) || 'none';
+          if (st !== 'none') hasRecord = true;
+          if (st === 'done' || st === 'late') done++;
+        }
+        if (!hasRecord) return;
+        const missing = cls.count - done;
+        rows.push(`
+          <tr>
+            <td>${escapeHtml(dateStr)}</td>
+            <td>${escapeHtml(cls.name)}</td>
+            <td>${escapeHtml(item.name)}</td>
+            <td><strong>${done}</strong> / ${cls.count}</td>
+            <td style="color:${missing > 0 ? '#e11d48' : '#059669'}; font-weight:700;">${missing}人</td>
+            <td><button class="btn btn-light btn-sm" onclick="jumpToRecord('${dateStr}','${classId}','${itemId}')">開く</button></td>
+          </tr>
+        `);
+      });
+
+      tbody.innerHTML = rows.length
+        ? rows.join('')
+        : '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:20px;">まだ提出履歴がありません</td></tr>';
+    }
+
+    function jumpToRecord(dateStr, classId, itemId) {
+      document.getElementById('select-date').value = dateStr;
+      appState.ui.selectedClassId = classId;
+      appState.ui.selectedItemId = itemId;
+      populateAllSelectors();
+      renderCheckView();
+      switchTab('check');
+    }
+
+    function exportCsv() {
+      const lines = [['日付', 'クラス', '提出物', '出席番号', '氏名', '状態', '記録時刻']];
+      const statusLabels = { done: '済', late: '遅', absent: '欠', none: '未' };
+
+      Object.keys(appState.records).sort().reverse().forEach(key => {
+        const [dateStr, classId, itemId] = key.split('__');
+        const cls = appState.classes.find(c => c.id === classId);
+        const item = appState.items.find(i => i.id === itemId);
+        if (!cls || !item || cls.count <= 0) return;
+        const dayRec = appState.records[key] || {};
+        if (!Object.values(dayRec).some(v => v && v.status && v.status !== 'none')) return;
+
+        for (let n = 1; n <= cls.count; n++) {
+          const entry = dayRec[String(n)] || { status: 'none', time: '' };
+          const name = (cls.names && cls.names[n - 1]) ? cls.names[n - 1] : '';
+          lines.push([dateStr, cls.name, item.name, n, name, statusLabels[entry.status] || '未', entry.time || '']);
+        }
+      });
+
+      const csv = '\uFEFF' + lines.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `QR提出記録_${getTodayStr()}.csv`;
+      a.click();
+    }
+
+    // ========== 設定画面 ==========
+    function renderSettings() {
+      populateAllSelectors();
+      loadClassEditor();
+      renderItemPills();
+    }
+
+    function loadClassEditor() {
+      const id = document.getElementById('edit-class-select').value;
+      const cls = appState.classes.find(c => c.id === id) || appState.classes[0];
+      if (!cls) return;
+      document.getElementById('edit-class-name').value = cls.name;
+      document.getElementById('edit-class-count').value = cls.count;
+      document.getElementById('edit-class-names').value = (cls.names || []).join('\n');
+    }
+
+    function syncCountFromRoster() {
+      const lines = document.getElementById('edit-class-names').value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+      const count = Math.min(50, lines.length);
+      document.getElementById('edit-class-count').value = count;
+      showToast(`名簿から人数を ${count}人 に設定しました（「クラス設定を保存」を押してください）`);
+    }
+
+    function saveClassEditor() {
+      const id = document.getElementById('edit-class-select').value;
+      const cls = appState.classes.find(c => c.id === id);
+      if (!cls) return;
+
+      const name = document.getElementById('edit-class-name').value.trim();
+      let count = parseInt(document.getElementById('edit-class-count').value, 10);
+      if (!name) { showToast('クラス名を入力してください'); return; }
+      if (isNaN(count) || count < 0) count = 0;
+      if (count > 50) count = 50;
+
+      const names = document.getElementById('edit-class-names').value
+        .split(/\r?\n/)
+        .map(s => s.trim());
+
+      cls.name = name;
+      cls.count = count;
+      cls.names = names.slice(0, Math.max(count, names.length));
+
+      populateAllSelectors();
+      renderCheckView();
+      saveToServer(true);
+    }
+
+    function addClass() {
+      const input = document.getElementById('new-class-name');
+      const name = input.value.trim();
+      if (!name) { showToast('クラス名を入力してください'); return; }
+      const newCls = { id: 'c_' + Date.now(), name, count: 0, names: [] };
+      appState.classes.push(newCls);
+      input.value = '';
+      populateAllSelectors();
+      document.getElementById('edit-class-select').value = newCls.id;
+      loadClassEditor();
+      scheduleSave();
+      showToast(`「${name}」を追加しました`);
+    }
+
+    function deleteSelectedClass() {
+      if (appState.classes.length <= 1) {
+        showToast('最低1つのクラスが必要です');
+        return;
+      }
+      const id = document.getElementById('edit-class-select').value;
+      const cls = appState.classes.find(c => c.id === id);
+      if (!cls || !confirm(`「${cls.name}」を削除しますか？`)) return;
+
+      appState.classes = appState.classes.filter(c => c.id !== id);
+      if (appState.ui.selectedClassId === id) {
+        appState.ui.selectedClassId = appState.classes[0].id;
+      }
+      renderAll();
+      scheduleSave();
+      showToast('クラスを削除しました');
+    }
+
+    function renderItemPills() {
+      const wrap = document.getElementById('item-pill-list');
+      wrap.innerHTML = appState.items.map(it => `
+        <span class="pill">
+          <span>${escapeHtml(it.name)}</span>
+          ${appState.items.length > 1 ? `<button onclick="deleteItem('${it.id}')" title="削除">×</button>` : ''}
+        </span>
+      `).join('');
+    }
+
+    function addItem() {
+      const input = document.getElementById('new-item-name');
+      const name = input.value.trim();
+      if (!name) { showToast('提出物名を入力してください'); return; }
+      appState.items.push({ id: 'i_' + Date.now(), name });
+      input.value = '';
+      populateAllSelectors();
+      renderItemPills();
+      scheduleSave();
+      showToast(`提出物「${name}」を追加しました`);
+    }
+
+    function deleteItem(id) {
+      if (appState.items.length <= 1) return;
+      const it = appState.items.find(i => i.id === id);
+      if (!it || !confirm(`提出物「${it.name}」を削除しますか？`)) return;
+      appState.items = appState.items.filter(i => i.id !== id);
+      if (appState.ui.selectedItemId === id) {
+        appState.ui.selectedItemId = appState.items[0].id;
+      }
+      renderAll();
+      scheduleSave();
+    }
+
+    function downloadBackupJson() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `qr_checker_backup_${getTodayStr()}.json`;
+      a.click();
+    }
+
+    function restoreBackupJson(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          appState = normalizeState(parsed);
+          renderAll();
+          saveToServer(true);
+          showToast('バックアップから復元しました');
+        } catch (e) {
+          showToast('JSONファイルの読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
