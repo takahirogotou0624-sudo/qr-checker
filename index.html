@@ -24,7 +24,7 @@
       --warn-soft: #fffbeb;
       --absent: #475569;
       --absent-soft: #f1f5f9;
-      --dark: #1e292b;
+      --dark: #111c1f;
       --radius: 16px;
       --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
@@ -110,6 +110,46 @@
       color: #475569;
       border-color: #cbd5e1;
     }
+
+    /* リアルタイム同期ボタン */
+    .live-btn {
+      border: 1px solid #bbf7d0;
+      background: #ecfdf5;
+      color: #065f46;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+      transition: 0.15s;
+    }
+    .live-btn.off {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #cbd5e1;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      animation: livePulse 1.6s infinite;
+    }
+    .live-btn.off .live-dot {
+      background: #94a3b8;
+      animation: none;
+    }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
     .icon-btn {
       border: 1px solid var(--border);
       background: #fff;
@@ -241,7 +281,7 @@
       width: 0%;
       background: linear-gradient(90deg, #10b981, #059669);
       border-radius: 999px;
-      transition: width 0.25s ease;
+      transition: width 0.3s ease;
     }
     .progress-meta {
       display: flex;
@@ -268,6 +308,7 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
     .scanner-title {
       font-size: 15px;
@@ -281,8 +322,9 @@
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
     }
     .scanner-actions {
       display: grid;
@@ -310,26 +352,39 @@
     .btn:active { transform: scale(0.98); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
-    .btn-secondary { background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
+    .btn-secondary { background: rgba(255, 255, 255, 0.13); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
     .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); }
+    .btn-secondary.active-mode { background: #10b981; color: #052e16; border-color: #10b981; }
     .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); }
     .btn-light:hover { background: #e2e8f0; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecdd3; }
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
 
+    /* カメラビューポート */
     .camera-stage {
-      position: relative;
       margin-top: 12px;
-      border-radius: 12px;
+      border-radius: 14px;
       overflow: hidden;
       background: #000;
       display: none;
+      position: relative;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     .camera-stage.active { display: block; }
-    #camera-video, #photo-canvas {
+    .camera-stage.flash-hit {
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.45);
+    }
+    .camera-viewport {
+      position: relative;
       width: 100%;
-      max-height: 440px;
-      object-fit: contain;
+      margin: 0 auto;
+      max-width: min(100%, calc(58vh * var(--cam-ratio, 1.3333)));
+    }
+    #camera-video {
+      width: 100%;
+      height: auto;
       display: block;
     }
     #camera-overlay {
@@ -339,12 +394,69 @@
       height: 100%;
       pointer-events: none;
     }
+    #photo-canvas {
+      width: 100%;
+      max-height: 58vh;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .camera-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 8px;
+      z-index: 4;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .hud-pill.hit {
+      background: rgba(16, 185, 129, 0.9);
+      color: #052e16;
+      border-color: #6ee7b7;
+    }
+
     .camera-controls {
       display: flex;
       gap: 8px;
       margin-top: 10px;
       flex-wrap: wrap;
+      align-items: center;
     }
+    .zoom-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .zoom-bar.show { display: flex; }
+    .zoom-bar input[type="range"] {
+      flex: 1;
+      accent-color: #10b981;
+      padding: 0;
+      border: none;
+      background: transparent;
+    }
+
     .scan-summary {
       margin-top: 12px;
       padding: 10px 12px;
@@ -442,6 +554,15 @@
       border-color: #cbd5e1;
       color: #475569;
     }
+    /* リアルタイム更新されたセルの強調アニメーション */
+    .student-cell.just-updated {
+      animation: cellPopFlash 0.85s ease-out;
+    }
+    @keyframes cellPopFlash {
+      0% { transform: scale(1.16); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.55); }
+      45% { transform: scale(0.97); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
     .cell-num { font-size: 18px; font-weight: 900; line-height: 1.1; }
     .cell-status { font-size: 12px; font-weight: 800; margin-top: 2px; }
     .cell-name {
@@ -509,8 +630,8 @@
       margin: 2px 0 4px;
     }
     .qr-label-svg svg {
-      width: 82px;
-      height: 82px;
+      width: 86px;
+      height: 86px;
       display: block;
       margin: 0 auto;
     }
@@ -673,16 +794,18 @@
         <span>QR提出物チェッカー</span>
       </div>
       <div class="header-actions">
+        <button id="live-toggle-btn" class="live-btn" onclick="toggleLiveSync()" title="リアルタイム自動更新のON/OFF">
+          <span class="live-dot"></span><span id="live-btn-label">LIVE</span>
+        </button>
         <span id="sync-badge" class="sync-badge local" onclick="switchTab('settings')" title="連携設定を開く">💾 ローカル保存</span>
         <button id="sound-toggle-btn" class="icon-btn" onclick="toggleSound()">🔊 音ON</button>
         <button id="privacy-toggle-btn" class="icon-btn" onclick="togglePrivacy()">👤 氏名表示</button>
-        <button class="icon-btn" onclick="reloadFromServer()" title="最新データを再読込">🔄</button>
+        <button class="icon-btn" onclick="reloadFromServer()" title="最新データを今すぐ読込">🔄</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- 未連携時の案内バナー -->
     <div id="setup-banner" class="setup-banner">
       <span>☁️ スプレッドシート連携がまだ未設定です（現在は端末内のみ保存）。</span>
       <button class="btn btn-primary btn-sm" onclick="switchTab('settings')">⚙️ 連携設定をする</button>
@@ -733,24 +856,39 @@
 
       <div class="scanner-card">
         <div class="scanner-header">
-          <div class="scanner-title">📷 一括読み取りモード</div>
-          <span id="scanner-engine-badge" class="engine-badge">待機中</span>
+          <div class="scanner-title">⚡ 超高速一括スキャン</div>
+          <span id="scanner-engine-badge" class="engine-badge">エンジン準備中...</span>
         </div>
         <div class="scanner-actions">
           <button id="btn-start-camera" class="btn btn-primary" onclick="startCamera()">🎥 カメラで一括読み取り</button>
           <label class="btn btn-secondary" style="margin:0;">
-            📸 写真から一括認識
+            📸 写真から超精密一括認識
             <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoUpload(event)" />
           </label>
         </div>
 
         <div id="camera-stage" class="camera-stage">
-          <video id="camera-video" playsinline autoplay muted></video>
-          <canvas id="camera-overlay"></canvas>
+          <div class="camera-hud">
+            <span id="hud-count" class="hud-pill">✓ 認識 0件</span>
+            <span id="hud-speed" class="hud-pill">-- ms</span>
+          </div>
+          <div id="camera-viewport" class="camera-viewport">
+            <video id="camera-video" playsinline autoplay muted></video>
+            <canvas id="camera-overlay"></canvas>
+          </div>
         </div>
+
+        <div id="zoom-bar" class="zoom-bar">
+          <span>🔍 ズーム</span>
+          <input type="range" id="zoom-slider" min="1" max="3" step="0.1" value="1" oninput="applyCameraZoom(this.value)" />
+          <span id="zoom-val">1.0x</span>
+        </div>
+
         <div id="camera-controls" class="camera-controls" style="display:none;">
+          <button id="btn-scan-mode" class="btn btn-secondary btn-sm active-mode" onclick="toggleScanResolutionMode()">⚡ 爆速連射</button>
+          <button id="btn-torch" class="btn btn-secondary btn-sm" style="display:none;" onclick="toggleTorch()">🔦 ライト</button>
           <button class="btn btn-secondary btn-sm" onclick="switchCameraFacing()">🔄 カメラ切替</button>
-          <button class="btn btn-danger btn-sm" onclick="stopCamera()">⏹ 読み取り終了</button>
+          <button class="btn btn-danger btn-sm" onclick="stopCamera()">⏹ 終了</button>
         </div>
 
         <div id="photo-stage" class="camera-stage">
@@ -766,7 +904,7 @@
         </div>
 
         <div class="scanner-note">
-          ※ ノートを並べてカメラをかざすだけで複数のQRを同時認識します（重複登録防止・効果音付き）。たくさん並べた場合は「写真から一括認識」も高精度で便利です。
+          緑枠＝今回新たに「済」に登録 ／ 水色枠＝登録済み（重複防止）。別端末で読み取った結果も「● LIVE」がONなら3秒ごとに自動で画面に反映されます。
         </div>
       </div>
 
@@ -823,8 +961,8 @@
         <div class="row-gap" style="justify-content:space-between; margin-bottom:10px;">
           <div class="row-gap">
             <select id="print-layout" style="width:auto;" onchange="renderQrPreview()">
-              <option value="40">A4 40面（5列×8行・小さめ）</option>
-              <option value="24">A4 24面（4列×6行・標準）</option>
+              <option value="24">A4 24面（4列×6行・高速認識おすすめ）</option>
+              <option value="40">A4 40面（5列×8行・コンパクト）</option>
             </select>
             <label style="font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
               <input type="checkbox" id="print-show-name" onchange="renderQrPreview()" />
@@ -835,7 +973,7 @@
         </div>
 
         <div class="help-text">
-          🔒 個人情報保護設計：QRコードのデータ内部には生徒の氏名を一切含めず、クラスID・提出物ID・出席番号のみを格納します。
+          🔒 個人情報保護設計：QRコード内部には氏名を一切含めません。高速一括読み取りのため、白い余白（クワイエットゾーン）を十分に確保した高コントラストSVGで出力します。
         </div>
         <div id="print-sheet-count" class="help-text" style="font-weight:700; color:var(--primary-dark);"></div>
         <div id="qr-preview-container"></div>
@@ -872,7 +1010,6 @@
 
     <!-- ========== タブ4: 設定 ========== -->
     <section id="tab-settings" class="tab-pane">
-      <!-- スプレッドシート連携設定 -->
       <div class="card">
         <div class="card-title">☁️ スプレッドシート自動保存（GAS連携設定）</div>
         <div class="cloud-box">
@@ -892,11 +1029,10 @@
           <div id="last-saved-info" class="help-text">接続状態：未設定</div>
         </div>
         <div class="help-text">
-          ※ URLと合言葉はお使いのスマホ・PC内だけに安全に保存されます（GitHubには公開されません）。一度接続すれば、次回からは自動でスプレッドシートの最新データを読み込みます。
+          ※ URLと合言葉はお使いのスマホ・PC内だけに安全に保存されます（GitHubには公開されません）。
         </div>
       </div>
 
-      <!-- クラス・名簿管理 -->
       <div class="card">
         <div class="card-title">🏫 クラス・名簿管理</div>
         <div class="help-text" style="margin-bottom:12px;">
@@ -938,7 +1074,6 @@
         </div>
       </div>
 
-      <!-- 提出物管理 -->
       <div class="card">
         <div class="card-title">📚 提出物の管理</div>
         <div class="inline-form">
@@ -948,7 +1083,6 @@
         <div id="item-pill-list" class="pill-list"></div>
       </div>
 
-      <!-- バックアップ -->
       <div class="card">
         <div class="card-title">📦 バックアップ・復元</div>
         <div class="row-gap">
@@ -982,20 +1116,41 @@
   <script>
     const STATE_STORAGE_KEY = 'qr_checker_gh_state_v1';
     const CONFIG_STORAGE_KEY = 'qr_checker_gh_config_v1';
+    const LIVE_PREF_KEY = 'qr_checker_live_enabled_v1';
+    const POLL_INTERVAL_MS = 3000; // 3秒ごとに自動チェック
 
     let appState = null;
     let gasConfig = { url: '', pass: '' };
+    let currentTab = 'check';
     let saveTimer = null;
     let isSaving = false;
     let pendingSave = false;
 
-    // カメラ・スキャン関連
+    // リアルタイム自動更新制御
+    let liveSyncEnabled = true;
+    let livePollTimer = null;
+    let isPollingNow = false;
+    let lastLocalMutationAt = 0;
+    let lastSyncedDataSignature = '';
+
+    // 超高速QRスキャンエンジン状態
+    let activeDetector = null;
+    let activeEngineType = 'init'; // 'native' | 'wasm' | 'jsqr'
+    let engineReadyPromise = null;
+    let scanHighResMode = false;
+
+    // カメラ・スキャン制御
     let videoStream = null;
+    let activeVideoTrack = null;
+    let torchOn = false;
     let cameraFacing = 'environment';
-    let scanLoopId = null;
-    let barcodeDetector = null;
+    let scanLoopActive = false;
     let sessionRecognizedSet = new Set();
+    let recentOverlayBoxes = new Map();
     let audioCtx = null;
+
+    const reusableScanCanvas = document.createElement('canvas');
+    const reusableScanCtx = reusableScanCanvas.getContext('2d', { willReadFrequently: true });
 
     function getTodayStr() {
       const d = new Date();
@@ -1005,6 +1160,17 @@
     function getNowTimeStr() {
       const d = new Date();
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function formatDisplayTime(raw) {
+      if (!raw) return '確認済み';
+      const str = String(raw);
+      // Date.toString() 形式なら見やすい日本語表記へ整形
+      const parsed = new Date(str);
+      if (!isNaN(parsed.getTime()) && str.includes('GMT')) {
+        return parsed.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+      return str;
     }
 
     function buildInitialState() {
@@ -1048,6 +1214,17 @@
       return merged;
     }
 
+    /**
+     * データの差分検知用署名（端末ごとのUI選択状態は除外し、実データだけを比較）
+     */
+    function buildDataSignature(stateObj) {
+      return JSON.stringify({
+        classes: stateObj.classes,
+        items: stateObj.items,
+        records: stateObj.records
+      });
+    }
+
     function loadGasConfig() {
       try {
         const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
@@ -1056,9 +1233,12 @@
           gasConfig.url = String(parsed.url || '').trim();
           gasConfig.pass = String(parsed.pass || '').trim();
         }
+        const livePref = localStorage.getItem(LIVE_PREF_KEY);
+        if (livePref !== null) liveSyncEnabled = livePref === '1';
       } catch (e) {}
       document.getElementById('gas-url-input').value = gasConfig.url;
       document.getElementById('gas-pass-input').value = gasConfig.pass;
+      updateLiveButtonUI();
     }
 
     function isCloudConfigured() {
@@ -1066,44 +1246,243 @@
     }
 
     function updateSetupBanner() {
-      const banner = document.getElementById('setup-banner');
-      banner.classList.toggle('show', !isCloudConfigured());
+      document.getElementById('setup-banner').classList.toggle('show', !isCloudConfigured());
+    }
+
+    // ========== リアルタイム自動更新（LIVEポーリング） ==========
+    function toggleLiveSync() {
+      liveSyncEnabled = !liveSyncEnabled;
+      try { localStorage.setItem(LIVE_PREF_KEY, liveSyncEnabled ? '1' : '0'); } catch (e) {}
+      updateLiveButtonUI();
+      if (liveSyncEnabled) {
+        if (isCloudConfigured()) {
+          showToast('リアルタイム自動更新をONにしました（3秒間隔）');
+          startLivePolling(true);
+        } else {
+          showToast('設定タブでスプレッドシート連携すると自動更新が動きます');
+        }
+      } else {
+        stopLivePolling();
+        showToast('リアルタイム自動更新をOFFにしました');
+      }
+    }
+
+    function updateLiveButtonUI() {
+      const btn = document.getElementById('live-toggle-btn');
+      const label = document.getElementById('live-btn-label');
+      const active = liveSyncEnabled && isCloudConfigured();
+      btn.classList.toggle('off', !active);
+      label.textContent = active ? 'LIVE' : 'LIVE OFF';
+    }
+
+    function stopLivePolling() {
+      if (livePollTimer) {
+        clearTimeout(livePollTimer);
+        livePollTimer = null;
+      }
+    }
+
+    function startLivePolling(immediate = false) {
+      stopLivePolling();
+      updateLiveButtonUI();
+      if (!liveSyncEnabled || !isCloudConfigured()) return;
+      livePollTimer = setTimeout(runLivePollStep, immediate ? 150 : POLL_INTERVAL_MS);
+    }
+
+    async function runLivePollStep() {
+      livePollTimer = null;
+      if (!liveSyncEnabled || !isCloudConfigured()) return;
+
+      // バックグラウンド表示中・保存中・直近の操作直後・設定画面編集時はスキップして待機
+      const editingSettings = currentTab === 'settings' &&
+        document.activeElement &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+
+      const recentlyMutated = (Date.now() - lastLocalMutationAt) < 2800;
+
+      if (!document.hidden && !isSaving && !saveTimer && !isPollingNow && !recentlyMutated && !editingSettings) {
+        isPollingNow = true;
+        try {
+          const sep = gasConfig.url.includes('?') ? '&' : '?';
+          const reqUrl = `${gasConfig.url}${sep}action=load&pass=${encodeURIComponent(gasConfig.pass)}&_t=${Date.now()}`;
+          const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+          const json = await res.json();
+
+          // 通信中にこの端末で操作や保存が発生していたら反映しない（先祖返り防止）
+          if (json.ok && json.exists && json.data && !isSaving && !saveTimer && (Date.now() - lastLocalMutationAt) >= 2800) {
+            const incoming = normalizeState(JSON.parse(json.data));
+            const incomingSig = buildDataSignature(incoming);
+
+            if (incomingSig !== lastSyncedDataSignature) {
+              applyRemoteStateUpdate(incoming, json.updatedAt);
+            }
+          }
+        } catch (e) {
+          // 一時的な通信エラーは無音で次周期にリトライ
+          console.warn('Live poll skipped:', e);
+        } finally {
+          isPollingNow = false;
+        }
+      }
+
+      if (liveSyncEnabled && isCloudConfigured()) {
+        livePollTimer = setTimeout(runLivePollStep, POLL_INTERVAL_MS);
+      }
+    }
+
+    /**
+     * 別端末からの変更を画面へリアルタイム反映（選択中クラス・提出物・音設定はこの端末のものを維持）
+     */
+    function applyRemoteStateUpdate(incoming, updatedAt) {
+      const prevClassSig = JSON.stringify(appState.classes.map(c => ({ id: c.id, name: c.name, count: c.count })));
+      const prevItemSig = JSON.stringify(appState.items);
+
+      // 現在見ている日・クラス・提出物の「変更前の状態」を記録して差分番号を抽出
+      const currentKey = getCurrentRecordKey();
+      const prevDayRec = appState.records[currentKey] || {};
+      const nextDayRec = incoming.records[currentKey] || {};
+
+      const changedNums = [];
+      const newlyDoneNums = [];
+      const curClass = incoming.classes.find(c => c.id === appState.ui.selectedClassId);
+      if (curClass) {
+        for (let n = 1; n <= curClass.count; n++) {
+          const prevSt = (prevDayRec[String(n)] && prevDayRec[String(n)].status) || 'none';
+          const nextSt = (nextDayRec[String(n)] && nextDayRec[String(n)].status) || 'none';
+          if (prevSt !== nextSt) {
+            changedNums.push(n);
+            if (nextSt === 'done') newlyDoneNums.push(n);
+          }
+        }
+      }
+
+      // この端末のUI設定（見ているクラス・提出物・音・氏名表示）は維持してデータ本体だけ反映
+      const localUi = Object.assign({}, appState.ui);
+      appState.classes = incoming.classes;
+      appState.items = incoming.items;
+      appState.records = incoming.records;
+      appState.ui = localUi;
+
+      if (!appState.classes.some(c => c.id === appState.ui.selectedClassId)) {
+        appState.ui.selectedClassId = appState.classes[0].id;
+      }
+      if (!appState.items.some(i => i.id === appState.ui.selectedItemId)) {
+        appState.ui.selectedItemId = appState.items[0].id;
+      }
+
+      lastSyncedDataSignature = buildDataSignature(appState);
+      try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+
+      // クラスや提出物一覧に変化があったときだけセレクトボックスを再構築
+      const nextClassSig = JSON.stringify(appState.classes.map(c => ({ id: c.id, name: c.name, count: c.count })));
+      const nextItemSig = JSON.stringify(appState.items);
+      if (prevClassSig !== nextClassSig || prevItemSig !== nextItemSig) {
+        populateAllSelectors();
+      }
+
+      // 現在開いているタブだけスマートに再描画
+      if (currentTab === 'check') {
+        renderCheckView(changedNums);
+      } else if (currentTab === 'history') {
+        renderHistory();
+      } else if (currentTab === 'print') {
+        renderQrPreview();
+      } else if (currentTab === 'settings') {
+        renderItemPills();
+      }
+
+      updateSyncBadge('saved', '☁️ 自動更新済');
+      updateLastSavedInfo(`リアルタイム同期OK（${formatDisplayTime(updatedAt)}）`);
+
+      if (newlyDoneNums.length > 0 && currentTab === 'check') {
+        playScanChime(newlyDoneNums.length);
+      }
+    }
+
+    // タブが再表示された瞬間に即座に最新化
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && liveSyncEnabled && isCloudConfigured()) {
+        startLivePolling(true);
+      }
+    });
+
+    // ========== 超高速QRエンジン初期化 ==========
+    async function initBestScannerEngine() {
+      setScannerBadge('⚡ エンジン準備中...');
+
+      if ('BarcodeDetector' in window && typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+        try {
+          const formats = await window.BarcodeDetector.getSupportedFormats();
+          if (formats && formats.includes('qr_code')) {
+            const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+            reusableScanCanvas.width = 32;
+            reusableScanCanvas.height = 32;
+            await det.detect(reusableScanCanvas);
+            activeDetector = det;
+            activeEngineType = 'native';
+            setScannerBadge('⚡ OS超高速エンジン待機中');
+            return;
+          }
+        } catch (e) {
+          console.warn('Native BarcodeDetector fallback:', e);
+        }
+      }
+
+      const wasmUrls = [
+        'https://cdn.jsdelivr.net/npm/barcode-detector@2/ponyfill/+esm',
+        'https://esm.sh/barcode-detector@2/ponyfill'
+      ];
+      for (const url of wasmUrls) {
+        try {
+          const mod = await import(url);
+          const PolyfillBD = mod.BarcodeDetector || (mod.default && mod.default.BarcodeDetector);
+          if (PolyfillBD) {
+            const det = new PolyfillBD({ formats: ['qr_code'] });
+            reusableScanCanvas.width = 32;
+            reusableScanCanvas.height = 32;
+            await det.detect(reusableScanCanvas);
+            activeDetector = det;
+            activeEngineType = 'wasm';
+            setScannerBadge('⚡ ZXing-WASM 超高速待機中');
+            return;
+          }
+        } catch (e) {
+          console.warn('WASM engine load retry:', url, e);
+        }
+      }
+
+      activeDetector = null;
+      activeEngineType = 'jsqr';
+      setScannerBadge('標準スキャン待機中');
     }
 
     // ========== 起動処理 ==========
     window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('select-date').value = getTodayStr();
-
-      if ('BarcodeDetector' in window) {
-        try {
-          barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
-        } catch (e) {
-          barcodeDetector = null;
-        }
-      }
+      engineReadyPromise = initBestScannerEngine();
 
       loadGasConfig();
       updateSetupBanner();
 
-      // まずローカルから即座に復元
       try {
         const localSaved = localStorage.getItem(STATE_STORAGE_KEY);
         appState = localSaved ? normalizeState(JSON.parse(localSaved)) : buildInitialState();
       } catch (e) {
         appState = buildInitialState();
       }
+      lastSyncedDataSignature = buildDataSignature(appState);
       renderAll();
 
-      // GAS連携済みならスプレッドシートから最新データを同期
       if (isCloudConfigured()) {
         await fetchFromServer(false);
+        startLivePolling(false);
       } else {
         updateSyncBadge('local', '💾 ローカル保存');
         updateLastSavedInfo('未連携（設定タブからGAS URLを入力してください）');
       }
     });
 
-    // ========== GAS API 通信（fetch） ==========
+    // ========== GAS API 通信 ==========
     async function connectAndLoadGas() {
       const url = document.getElementById('gas-url-input').value.trim();
       const pass = document.getElementById('gas-pass-input').value.trim();
@@ -1120,8 +1499,9 @@
       gasConfig = { url, pass };
       localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(gasConfig));
       updateSetupBanner();
-
+      updateLiveButtonUI();
       await fetchFromServer(true);
+      startLivePolling(false);
     }
 
     async function fetchFromServer(showNotice) {
@@ -1139,19 +1519,17 @@
         const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
         const json = await res.json();
 
-        if (!json.ok) {
-          throw new Error(json.error || '接続に失敗しました');
-        }
+        if (!json.ok) throw new Error(json.error || '接続に失敗しました');
 
         if (json.exists && json.data) {
           appState = normalizeState(JSON.parse(json.data));
+          lastSyncedDataSignature = buildDataSignature(appState);
           localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
           renderAll();
           updateSyncBadge('saved', '☁️ 保存済み');
-          updateLastSavedInfo(`接続OK・最終保存：${json.updatedAt || '確認済み'}`);
+          updateLastSavedInfo(`接続OK・最終保存：${formatDisplayTime(json.updatedAt)}`);
           if (showNotice) showToast('スプレッドシートと接続し、データを読み込みました');
         } else {
-          // シートが空の場合は現在の初期データまたは入力済みデータを保存
           setLoading(false);
           await saveToServer(showNotice);
           return;
@@ -1175,7 +1553,11 @@
       fetchFromServer(true);
     }
 
-    function scheduleSave() {
+    function scheduleSave(isDataMutation = true) {
+      if (isDataMutation) {
+        lastLocalMutationAt = Date.now();
+        lastSyncedDataSignature = buildDataSignature(appState);
+      }
       try {
         localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {}
@@ -1185,15 +1567,23 @@
         return;
       }
 
-      updateSyncBadge('saving', '⏳ 保存中...');
+      updateSyncBadge('saving', '⏳ 同期中...');
       clearTimeout(saveTimer);
+      // リアルタイム性を高めるため0.45秒で素早く送信
       saveTimer = setTimeout(() => {
+        saveTimer = null;
         saveToServer(false);
-      }, 650);
+      }, 450);
     }
 
     async function saveToServer(showNotice) {
-      clearTimeout(saveTimer);
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      lastLocalMutationAt = Date.now();
+      lastSyncedDataSignature = buildDataSignature(appState);
+
       try {
         localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {}
@@ -1223,11 +1613,10 @@
           })
         });
         const json = await res.json();
-        if (!json.ok) {
-          throw new Error(json.error || '保存に失敗しました');
-        }
+        if (!json.ok) throw new Error(json.error || '保存に失敗しました');
+        lastLocalMutationAt = Date.now();
         updateSyncBadge('saved', '☁️ 保存済み');
-        updateLastSavedInfo(`接続OK・最終保存：${json.savedAt || getNowTimeStr()}`);
+        updateLastSavedInfo(`接続OK・最終保存：${formatDisplayTime(json.savedAt || getNowTimeStr())}`);
         if (showNotice) showToast('スプレッドシートに保存しました');
       } catch (err) {
         console.error(err);
@@ -1263,12 +1652,14 @@
 
     // ========== UI 共通 ==========
     function switchTab(tabName) {
+      currentTab = tabName;
       if (tabName !== 'check') stopCamera();
       document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + tabName).classList.add('active');
       document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
 
+      if (tabName === 'check') renderCheckView();
       if (tabName === 'print') renderQrPreview();
       if (tabName === 'history') renderHistory();
       if (tabName === 'settings') renderSettings();
@@ -1279,7 +1670,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     function unlockAudio() {
@@ -1298,15 +1689,15 @@
       unlockAudio();
       appState.ui.soundEnabled = !appState.ui.soundEnabled;
       updateHeaderButtons();
-      scheduleSave();
-      if (appState.ui.soundEnabled) playBeep();
+      try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      if (appState.ui.soundEnabled) playScanChime(1);
     }
 
     function togglePrivacy() {
       appState.ui.showNames = !appState.ui.showNames;
       updateHeaderButtons();
       renderCheckView();
-      scheduleSave();
+      try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
     }
 
     function updateHeaderButtons() {
@@ -1319,21 +1710,31 @@
       pBtn.classList.toggle('active', !appState.ui.showNames);
     }
 
-    function playBeep() {
+    function playScanChime(count = 1) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(count > 1 ? [30, 30, 40] : 30); } catch (e) {}
+      }
       if (!appState.ui.soundEnabled) return;
       try {
         unlockAudio();
         if (!audioCtx) return;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1320, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.13);
+        const notes = [1396.9, 1568.0, 1760.0, 2093.0];
+        const playCount = Math.min(Math.max(1, count), 4);
+        const now = audioCtx.currentTime;
+
+        for (let i = 0; i < playCount; i++) {
+          const t = now + i * 0.055;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(notes[i], t);
+          gain.gain.setValueAtTime(0.22, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.1);
+        }
       } catch (e) {}
     }
 
@@ -1390,9 +1791,10 @@
       appState.ui.selectedClassId = document.getElementById('select-class').value;
       appState.ui.selectedItemId = document.getElementById('select-item').value;
       sessionRecognizedSet.clear();
+      recentOverlayBoxes.clear();
       updateScanSummaryUI();
       renderCheckView();
-      scheduleSave();
+      try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
     }
 
     function renderAll() {
@@ -1403,7 +1805,8 @@
     }
 
     // ========== チェック画面描画 ==========
-    function renderCheckView() {
+    function renderCheckView(highlightNums = []) {
+      const highlightSet = new Set(highlightNums || []);
       const cls = getSelectedClass();
       const total = Number(cls.count) || 0;
       const rec = getCurrentDayRecord();
@@ -1446,8 +1849,9 @@
         for (let num = 1; num <= total; num++) {
           const st = (rec[String(num)] && rec[String(num)].status) || 'none';
           const name = (cls.names && cls.names[num - 1]) ? cls.names[num - 1] : '';
+          const flashCls = highlightSet.has(num) ? ' just-updated' : '';
           html += `
-            <div class="student-cell status-${st}" onclick="cycleStudentStatus(${num})">
+            <div class="student-cell status-${st}${flashCls}" onclick="cycleStudentStatus(${num})">
               <div class="cell-num">${num}</div>
               <div class="cell-status">${statusText[st]}</div>
               ${appState.ui.showNames && name ? `<div class="cell-name">${escapeHtml(name)}</div>` : ''}
@@ -1489,9 +1893,9 @@
       const cur = (rec[String(num)] && rec[String(num)].status) || 'none';
       const next = order[(order.indexOf(cur) + 1) % order.length];
       rec[String(num)] = { status: next, time: next === 'none' ? '' : getNowTimeStr() };
-      if (next === 'done') playBeep();
-      renderCheckView();
-      scheduleSave();
+      if (next === 'done') playScanChime(1);
+      renderCheckView([num]);
+      scheduleSave(true);
     }
 
     function markAllStatus(targetStatus) {
@@ -1505,7 +1909,7 @@
         rec[String(num)] = { status: targetStatus, time: now };
       }
       renderCheckView();
-      scheduleSave();
+      scheduleSave(true);
       showToast(targetStatus === 'done' ? '全員を「済」にしました' : '記録をリセットしました');
     }
 
@@ -1519,10 +1923,18 @@
         .catch(() => showToast('コピーに失敗しました'));
     }
 
-    // ========== ライブカメラ & 写真 QR一括スキャン ==========
+    // ========== 超高速ライブカメラ & 光学機能 ==========
     function setScannerBadge(text) {
       const el = document.getElementById('scanner-engine-badge');
       if (el) el.textContent = text;
+    }
+
+    function toggleScanResolutionMode() {
+      scanHighResMode = !scanHighResMode;
+      const btn = document.getElementById('btn-scan-mode');
+      btn.textContent = scanHighResMode ? '🔍 広角高精細(FullHD)' : '⚡ 爆速連射';
+      btn.classList.toggle('active-mode', !scanHighResMode);
+      showToast(scanHighResMode ? '広角高精細モード（遠く・大量向け）に切替' : '爆速連射モード（瞬時認識向け）に切替');
     }
 
     async function startCamera() {
@@ -1532,11 +1944,13 @@
         showToast('先に設定タブでクラスの人数を登録してください');
         return;
       }
+
+      if (engineReadyPromise) await engineReadyPromise;
       closePhotoResult();
       stopCamera();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('このブラウザはライブカメラ非対応です。「写真から一括認識」をお使いください。');
+        showToast('このブラウザはライブカメラ非対応です。「写真から超精密一括認識」をお使いください。');
         return;
       }
 
@@ -1545,41 +1959,113 @@
           video: {
             facingMode: { ideal: cameraFacing },
             width: { ideal: 1920 },
-            height: { ideal: 1080 }
+            height: { ideal: 1080 },
+            frameRate: { ideal: 60, min: 24 }
           },
           audio: false
         });
+
+        activeVideoTrack = videoStream.getVideoTracks()[0] || null;
+        await setupCameraTrackCapabilities(activeVideoTrack);
+
         const video = document.getElementById('camera-video');
         video.srcObject = videoStream;
         await video.play();
 
+        if (video.videoWidth && video.videoHeight) {
+          document.getElementById('camera-viewport').style.setProperty('--cam-ratio', (video.videoWidth / video.videoHeight).toFixed(4));
+        }
+
         document.getElementById('camera-stage').classList.add('active');
         document.getElementById('camera-controls').style.display = 'flex';
-        setScannerBadge(barcodeDetector ? '高速一括スキャン稼働中' : '多重QRスキャン稼働中');
+        const engineLabel = activeEngineType === 'native'
+          ? '⚡ OS超高速スキャン中'
+          : activeEngineType === 'wasm'
+            ? '⚡ ZXing-WASM 爆速中'
+            : '多重スキャン稼働中';
+        setScannerBadge(engineLabel);
+
         sessionRecognizedSet.clear();
+        recentOverlayBoxes.clear();
         updateScanSummaryUI();
-        runScanLoop();
+
+        scanLoopActive = true;
+        runUltraFastScanLoop();
       } catch (err) {
         console.error(err);
         setScannerBadge('カメラ許可なし');
-        showToast('カメラへのアクセスを許可してください（設定から許可できます）');
+        showToast('カメラへのアクセスを許可してください');
+      }
+    }
+
+    async function setupCameraTrackCapabilities(track) {
+      const zoomBar = document.getElementById('zoom-bar');
+      const torchBtn = document.getElementById('btn-torch');
+      zoomBar.classList.remove('show');
+      torchBtn.style.display = 'none';
+      torchOn = false;
+      torchBtn.textContent = '🔦 ライト';
+
+      if (!track || typeof track.getCapabilities !== 'function') return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.focusMode && caps.focusMode.includes('continuous')) {
+          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+          const slider = document.getElementById('zoom-slider');
+          slider.min = caps.zoom.min;
+          slider.max = Math.min(caps.zoom.max, 4);
+          slider.step = caps.zoom.step || 0.1;
+          slider.value = caps.zoom.min;
+          document.getElementById('zoom-val').textContent = `${Number(slider.value).toFixed(1)}x`;
+          zoomBar.classList.add('show');
+        }
+        if (caps.torch) {
+          torchBtn.style.display = 'inline-flex';
+        }
+      } catch (e) {}
+    }
+
+    async function applyCameraZoom(val) {
+      document.getElementById('zoom-val').textContent = `${Number(val).toFixed(1)}x`;
+      if (!activeVideoTrack) return;
+      try {
+        await activeVideoTrack.applyConstraints({ advanced: [{ zoom: Number(val) }] });
+      } catch (e) {}
+    }
+
+    async function toggleTorch() {
+      if (!activeVideoTrack) return;
+      try {
+        torchOn = !torchOn;
+        await activeVideoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+        const btn = document.getElementById('btn-torch');
+        btn.textContent = torchOn ? '🔦 ライトON' : '🔦 ライト';
+        btn.classList.toggle('active-mode', torchOn);
+      } catch (e) {
+        torchOn = false;
+        showToast('この端末ではライト操作に対応していません');
       }
     }
 
     function stopCamera() {
-      if (scanLoopId) {
-        cancelAnimationFrame(scanLoopId);
-        scanLoopId = null;
-      }
+      scanLoopActive = false;
       if (videoStream) {
         videoStream.getTracks().forEach(t => t.stop());
         videoStream = null;
       }
-      const stage = document.getElementById('camera-stage');
-      if (stage) stage.classList.remove('active');
-      const ctrl = document.getElementById('camera-controls');
-      if (ctrl) ctrl.style.display = 'none';
-      setScannerBadge('待機中');
+      activeVideoTrack = null;
+      torchOn = false;
+      document.getElementById('camera-stage').classList.remove('active');
+      document.getElementById('camera-controls').style.display = 'none';
+      document.getElementById('zoom-bar').classList.remove('show');
+      const idleLabel = activeEngineType === 'native'
+        ? '⚡ OS超高速エンジン待機中'
+        : activeEngineType === 'wasm'
+          ? '⚡ ZXing-WASM 超高速待機中'
+          : '待機中';
+      setScannerBadge(idleLabel);
     }
 
     function switchCameraFacing() {
@@ -1587,36 +2073,76 @@
       startCamera();
     }
 
-    let lastFrameScanTime = 0;
-    let isScanningFrame = false;
-
-    async function runScanLoop(timestamp) {
-      if (!videoStream) return;
+    async function runUltraFastScanLoop() {
       const video = document.getElementById('camera-video');
       const overlay = document.getElementById('camera-overlay');
+      const hudSpeed = document.getElementById('hud-speed');
+      const stage = document.getElementById('camera-stage');
 
-      if (!isScanningFrame && video.readyState === video.HAVE_ENOUGH_DATA && (!timestamp || timestamp - lastFrameScanTime > 150)) {
-        isScanningFrame = true;
-        lastFrameScanTime = timestamp || performance.now();
+      while (scanLoopActive && videoStream) {
+        if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+          const t0 = performance.now();
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
 
-        try {
-          overlay.width = video.videoWidth;
-          overlay.height = video.videoHeight;
-          const oCtx = overlay.getContext('2d');
-          oCtx.clearRect(0, 0, overlay.width, overlay.height);
-
-          const detected = await detectMultipleQRsFromSource(video, video.videoWidth, video.videoHeight, 12, 1280);
-          if (detected.length > 0) {
-            drawDetectedBoxes(oCtx, detected);
-            applyDetectedQRs(detected);
+          if (overlay.width !== vw || overlay.height !== vh) {
+            overlay.width = vw;
+            overlay.height = vh;
+            document.getElementById('camera-viewport').style.setProperty('--cam-ratio', (vw / vh).toFixed(4));
           }
-        } catch (e) {
-          console.error(e);
-        } finally {
-          isScanningFrame = false;
+
+          let detected = [];
+          try {
+            if (activeEngineType === 'native' && activeDetector) {
+              const rawCodes = await activeDetector.detect(video);
+              detected = rawCodes.map(c => ({ rawValue: c.rawValue, points: c.cornerPoints || [] }));
+            } else if (activeEngineType === 'wasm' && activeDetector) {
+              const targetMax = scanHighResMode ? 1920 : 1080;
+              const scale = Math.max(vw, vh) > targetMax ? (targetMax / Math.max(vw, vh)) : 1;
+              const sw = Math.round(vw * scale);
+              const sh = Math.round(vh * scale);
+              if (reusableScanCanvas.width !== sw || reusableScanCanvas.height !== sh) {
+                reusableScanCanvas.width = sw;
+                reusableScanCanvas.height = sh;
+              }
+              reusableScanCtx.drawImage(video, 0, 0, sw, sh);
+              const rawCodes = await activeDetector.detect(reusableScanCanvas);
+              detected = rawCodes.map(c => ({
+                rawValue: c.rawValue,
+                points: (c.cornerPoints || []).map(p => ({ x: p.x / scale, y: p.y / scale }))
+              }));
+            } else {
+              detected = detectWithJsQrMasking(video, vw, vh, 8, 960);
+            }
+          } catch (e) {
+            console.warn('Scan frame error:', e);
+          }
+
+          const elapsed = Math.max(1, Math.round(performance.now() - t0));
+          hudSpeed.textContent = `${elapsed} ms ⚡`;
+
+          const now = performance.now();
+          const newlyAdded = applyDetectedQRs(detected, now);
+
+          if (newlyAdded > 0) {
+            stage.classList.add('flash-hit');
+            clearTimeout(stage._flashT);
+            stage._flashT = setTimeout(() => stage.classList.remove('flash-hit'), 260);
+          }
+
+          const oCtx = overlay.getContext('2d');
+          oCtx.clearRect(0, 0, vw, vh);
+          for (const [key, box] of recentOverlayBoxes.entries()) {
+            if (now - box.lastSeen > 420) {
+              recentOverlayBoxes.delete(key);
+            } else {
+              drawSingleDetectedBox(oCtx, box.points, box.parsed, box.state);
+            }
+          }
         }
+
+        await new Promise(r => requestAnimationFrame(r));
       }
-      scanLoopId = requestAnimationFrame(runScanLoop);
     }
 
     async function handlePhotoUpload(event) {
@@ -1631,12 +2157,13 @@
         return;
       }
 
+      if (engineReadyPromise) await engineReadyPromise;
       stopCamera();
-      setScannerBadge('写真から一括解析中...');
+      setScannerBadge('写真を超精密解析中...');
 
       const img = new Image();
       img.onload = async () => {
-        const maxDim = 2000;
+        const maxDim = 2400;
         let w = img.naturalWidth;
         let h = img.naturalHeight;
         if (Math.max(w, h) > maxDim) {
@@ -1654,13 +2181,21 @@
         document.getElementById('photo-stage').classList.add('active');
         document.getElementById('photo-controls').style.display = 'flex';
 
-        const detected = await detectMultipleQRsFromSource(canvas, w, h, 40, 2000);
-        drawDetectedBoxes(ctx, detected);
-        const added = applyDetectedQRs(detected);
+        const t0 = performance.now();
+        const detected = await detectMultiTileFromCanvas(canvas, w, h);
+        const ms = Math.round(performance.now() - t0);
 
-        setScannerBadge(`写真解析完了（${detected.length}件検出）`);
+        const now = performance.now();
+        recentOverlayBoxes.clear();
+        const added = applyDetectedQRs(detected, now);
+
+        for (const box of recentOverlayBoxes.values()) {
+          drawSingleDetectedBox(ctx, box.points, box.parsed, box.state);
+        }
+
+        setScannerBadge(`写真解析完了（${detected.length}件・${ms}ms）`);
         if (detected.length === 0) {
-          showToast('QRコードが見つかりませんでした。もう少し近づけて撮影してください。');
+          showToast('QRコードが見つかりませんでした。ピントを合わせて撮影してください。');
         } else {
           showToast(`${detected.length}件のQRを認識（新規登録 ${added}件）`);
         }
@@ -1668,74 +2203,90 @@
       img.src = URL.createObjectURL(file);
     }
 
+    async function detectMultiTileFromCanvas(srcCanvas, w, h) {
+      const mergedMap = new Map();
+      const regions = [
+        { x: 0, y: 0, rw: w, rh: h },
+        { x: 0, y: 0, rw: Math.round(w * 0.6), rh: Math.round(h * 0.6) },
+        { x: Math.round(w * 0.4), y: 0, rw: Math.round(w * 0.6), rh: Math.round(h * 0.6) },
+        { x: 0, y: Math.round(h * 0.4), rw: Math.round(w * 0.6), rh: Math.round(h * 0.6) },
+        { x: Math.round(w * 0.4), y: Math.round(h * 0.4), rw: Math.round(w * 0.6), rh: Math.round(h * 0.6) },
+        { x: Math.round(w * 0.2), y: Math.round(h * 0.2), rw: Math.round(w * 0.6), rh: Math.round(h * 0.6) }
+      ];
+
+      const tileCanvas = document.createElement('canvas');
+      const tileCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
+
+      for (const r of regions) {
+        tileCanvas.width = r.rw;
+        tileCanvas.height = r.rh;
+        tileCtx.drawImage(srcCanvas, r.x, r.y, r.rw, r.rh, 0, 0, r.rw, r.rh);
+
+        let found = [];
+        if (activeDetector) {
+          try {
+            const rawCodes = await activeDetector.detect(tileCanvas);
+            found = rawCodes.map(c => ({ rawValue: c.rawValue, points: c.cornerPoints || [] }));
+          } catch (e) {}
+        } else {
+          found = detectWithJsQrMasking(tileCanvas, r.rw, r.rh, 15, 1400);
+        }
+
+        for (const item of found) {
+          if (!item.rawValue || mergedMap.has(item.rawValue)) continue;
+          const mappedPts = (item.points || []).map(p => ({ x: p.x + r.x, y: p.y + r.y }));
+          mergedMap.set(item.rawValue, { rawValue: item.rawValue, points: mappedPts });
+        }
+      }
+      return Array.from(mergedMap.values());
+    }
+
+    function detectWithJsQrMasking(source, origW, origH, maxCount, maxWorkDim) {
+      const results = [];
+      const seenValues = new Set();
+      if (typeof jsQR !== 'function') return results;
+
+      const scale = Math.max(origW, origH) > maxWorkDim ? (maxWorkDim / Math.max(origW, origH)) : 1;
+      const workW = Math.round(origW * scale);
+      const workH = Math.round(origH * scale);
+
+      reusableScanCanvas.width = workW;
+      reusableScanCanvas.height = workH;
+      reusableScanCtx.drawImage(source, 0, 0, workW, workH);
+
+      for (let iter = 0; iter < maxCount; iter++) {
+        const imgData = reusableScanCtx.getImageData(0, 0, workW, workH);
+        const code = jsQR(imgData.data, workW, workH, { inversionAttempts: 'dontInvert' });
+        if (!code || !code.data) break;
+
+        const loc = code.location;
+        const workPts = [loc.topLeftCorner, loc.topRightCorner, loc.bottomRightCorner, loc.bottomLeftCorner];
+        const origPts = workPts.map(p => ({ x: p.x / scale, y: p.y / scale }));
+
+        if (!seenValues.has(code.data)) {
+          seenValues.add(code.data);
+          results.push({ rawValue: code.data, points: origPts });
+        }
+
+        reusableScanCtx.fillStyle = '#ffffff';
+        reusableScanCtx.beginPath();
+        reusableScanCtx.moveTo(workPts[0].x, workPts[0].y);
+        workPts.slice(1).forEach(p => reusableScanCtx.lineTo(p.x, p.y));
+        reusableScanCtx.closePath();
+        reusableScanCtx.fill();
+      }
+      return results;
+    }
+
     function closePhotoResult() {
       document.getElementById('photo-stage').classList.remove('active');
       document.getElementById('photo-controls').style.display = 'none';
-      setScannerBadge('待機中');
-    }
-
-    /**
-     * BarcodeDetector（対応端末）＋ jsQR多重マスキングスキャンで複数QRを同時検出
-     */
-    async function detectMultipleQRsFromSource(source, origW, origH, maxCount, maxWorkDim) {
-      const results = [];
-      const seenValues = new Set();
-
-      // 1. ネイティブ BarcodeDetector（Android Chrome 等で超高速・複数同時認識）
-      if (barcodeDetector) {
-        try {
-          const codes = await barcodeDetector.detect(source);
-          codes.forEach(c => {
-            if (c.rawValue && !seenValues.has(c.rawValue)) {
-              seenValues.add(c.rawValue);
-              results.push({ rawValue: c.rawValue, points: c.cornerPoints || [] });
-            }
-          });
-          if (results.length > 0) return results;
-        } catch (e) {}
-      }
-
-      // 2. jsQR による多重マスキングスキャン（iPhone Safari 等でも複数同時認識）
-      if (typeof jsQR === 'function') {
-        const scale = Math.max(origW, origH) > maxWorkDim ? (maxWorkDim / Math.max(origW, origH)) : 1;
-        const workW = Math.round(origW * scale);
-        const workH = Math.round(origH * scale);
-
-        const work = document.createElement('canvas');
-        work.width = workW;
-        work.height = workH;
-        const wCtx = work.getContext('2d', { willReadFrequently: true });
-        wCtx.drawImage(source, 0, 0, workW, workH);
-
-        for (let iter = 0; iter < maxCount; iter++) {
-          const imgData = wCtx.getImageData(0, 0, workW, workH);
-          const code = jsQR(imgData.data, workW, workH, { inversionAttempts: 'dontInvert' });
-          if (!code || !code.data) break;
-
-          const loc = code.location;
-          const workPts = [
-            loc.topLeftCorner,
-            loc.topRightCorner,
-            loc.bottomRightCorner,
-            loc.bottomLeftCorner
-          ];
-          const origPts = workPts.map(p => ({ x: p.x / scale, y: p.y / scale }));
-
-          if (!seenValues.has(code.data)) {
-            seenValues.add(code.data);
-            results.push({ rawValue: code.data, points: origPts });
-          }
-
-          // 検出済みQRを白塗りして、同じフレーム内の別のQRを続けて探す
-          wCtx.fillStyle = '#ffffff';
-          wCtx.beginPath();
-          wCtx.moveTo(workPts[0].x, workPts[0].y);
-          workPts.slice(1).forEach(p => wCtx.lineTo(p.x, p.y));
-          wCtx.closePath();
-          wCtx.fill();
-        }
-      }
-      return results;
+      const idleLabel = activeEngineType === 'native'
+        ? '⚡ OS超高速エンジン待機中'
+        : activeEngineType === 'wasm'
+          ? '⚡ ZXing-WASM 超高速待機中'
+          : '待機中';
+      setScannerBadge(idleLabel);
     }
 
     function parseQrPayload(raw) {
@@ -1746,77 +2297,113 @@
       return { classId: parts[1], itemId: parts[2], num };
     }
 
-    function drawDetectedBoxes(ctx, detectedList) {
-      detectedList.forEach(item => {
-        const pts = item.points;
-        if (!pts || pts.length < 4) return;
-        const parsed = parseQrPayload(item.rawValue);
-        ctx.strokeStyle = parsed ? '#10b981' : '#f59e0b';
-        ctx.lineWidth = Math.max(4, Math.round(ctx.canvas.width / 180));
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.closePath();
-        ctx.stroke();
+    function drawSingleDetectedBox(ctx, pts, parsed, boxState) {
+      if (!pts || pts.length < 4) return;
+      const color = boxState === 'new'
+        ? '#10b981'
+        : boxState === 'already'
+          ? '#38bdf8'
+          : '#f59e0b';
 
-        if (parsed) {
-          const label = `${parsed.num}番 ✓`;
-          const fontSize = Math.max(18, Math.round(ctx.canvas.width / 34));
-          ctx.font = `bold ${fontSize}px sans-serif`;
-          const tw = ctx.measureText(label).width;
-          const bx = pts[0].x;
-          const by = Math.max(fontSize + 8, pts[0].y - 8);
-          ctx.fillStyle = '#10b981';
-          ctx.fillRect(bx, by - fontSize - 4, tw + 16, fontSize + 10);
-          ctx.fillStyle = '#052e16';
-          ctx.fillText(label, bx + 8, by - 2);
-        }
-      });
+      const lw = Math.max(4, Math.round(ctx.canvas.width / 170));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.fillStyle = boxState === 'new'
+        ? 'rgba(16, 185, 129, 0.22)'
+        : boxState === 'already'
+          ? 'rgba(56, 189, 248, 0.16)'
+          : 'rgba(245, 158, 11, 0.2)';
+      ctx.fill();
+
+      if (parsed) {
+        const label = boxState === 'already' ? `${parsed.num}番 済` : `${parsed.num}番 ✓`;
+        const fontSize = Math.max(18, Math.round(ctx.canvas.width / 32));
+        ctx.font = `900 ${fontSize}px sans-serif`;
+        const tw = ctx.measureText(label).width;
+        const bx = Math.max(4, Math.min(pts[0].x, ctx.canvas.width - tw - 24));
+        const by = Math.max(fontSize + 10, pts[0].y - 8);
+        ctx.fillStyle = color;
+        ctx.fillRect(bx, by - fontSize - 6, tw + 18, fontSize + 12);
+        ctx.fillStyle = '#052e16';
+        ctx.fillText(label, bx + 9, by - 2);
+      }
     }
 
-    function applyDetectedQRs(detectedList) {
+    let lastMismatchToastAt = 0;
+    function applyDetectedQRs(detectedList, nowMs) {
       const cls = getSelectedClass();
       const item = getSelectedItem();
       const rec = getCurrentDayRecord();
-      let newlyMarked = 0;
+      const newlyMarkedNums = [];
 
-      detectedList.forEach(d => {
+      for (const d of detectedList) {
         const parsed = parseQrPayload(d.rawValue);
-        if (!parsed) return;
+        if (!parsed) continue;
 
         if (parsed.classId !== cls.id) {
-          const other = appState.classes.find(c => c.id === parsed.classId);
-          showToast(`別クラス（${other ? other.name : '不明'}）のQRです`);
-          return;
+          recentOverlayBoxes.set(d.rawValue, { points: d.points, parsed, state: 'warn', lastSeen: nowMs });
+          if (nowMs - lastMismatchToastAt > 2000) {
+            lastMismatchToastAt = nowMs;
+            const other = appState.classes.find(c => c.id === parsed.classId);
+            showToast(`別クラス（${other ? other.name : '不明'}）のQRです`);
+          }
+          continue;
         }
         if (parsed.itemId !== 'ALL' && parsed.itemId !== item.id) {
-          const otherItem = appState.items.find(i => i.id === parsed.itemId);
-          showToast(`別の提出物（${otherItem ? otherItem.name : '不明'}）のQRです`);
-          return;
+          recentOverlayBoxes.set(d.rawValue, { points: d.points, parsed, state: 'warn', lastSeen: nowMs });
+          if (nowMs - lastMismatchToastAt > 2000) {
+            lastMismatchToastAt = nowMs;
+            const otherItem = appState.items.find(i => i.id === parsed.itemId);
+            showToast(`別の提出物（${otherItem ? otherItem.name : '不明'}）のQRです`);
+          }
+          continue;
         }
-        if (parsed.num > cls.count) return;
+        if (parsed.num > cls.count) continue;
 
         sessionRecognizedSet.add(parsed.num);
         const cur = rec[String(parsed.num)];
-        // 重複防止：既に「済」なら二重登録しない
         if (!cur || cur.status !== 'done') {
           rec[String(parsed.num)] = { status: 'done', time: getNowTimeStr() };
-          newlyMarked++;
+          newlyMarkedNums.push(parsed.num);
+          recentOverlayBoxes.set(d.rawValue, { points: d.points, parsed, state: 'new', lastSeen: nowMs });
+        } else {
+          const prev = recentOverlayBoxes.get(d.rawValue);
+          const keepNew = prev && prev.state === 'new' && (nowMs - prev.lastSeen < 1200);
+          recentOverlayBoxes.set(d.rawValue, {
+            points: d.points,
+            parsed,
+            state: keepNew ? 'new' : 'already',
+            lastSeen: nowMs
+          });
         }
-      });
+      }
 
-      if (newlyMarked > 0) {
-        playBeep();
-        renderCheckView();
-        scheduleSave();
+      if (newlyMarkedNums.length > 0) {
+        playScanChime(newlyMarkedNums.length);
+        renderCheckView(newlyMarkedNums);
+        scheduleSave(true);
       }
       updateScanSummaryUI();
-      return newlyMarked;
+      return newlyMarkedNums.length;
     }
 
     function updateScanSummaryUI() {
       const box = document.getElementById('scan-summary');
+      const hudCount = document.getElementById('hud-count');
       const nums = Array.from(sessionRecognizedSet).sort((a, b) => a - b);
+
+      if (hudCount) {
+        hudCount.textContent = `✓ 認識 ${nums.length}件`;
+        hudCount.classList.toggle('hit', nums.length > 0);
+      }
+
       if (nums.length === 0) {
         box.classList.remove('show');
         return;
@@ -1831,7 +2418,7 @@
       const qr = qrcode(0, 'M');
       qr.addData(payload);
       qr.make();
-      return qr.createSvgTag({ scalable: true, margin: 2 });
+      return qr.createSvgTag({ scalable: true, margin: 3 });
     }
 
     function buildPrintLabelsData() {
@@ -1859,7 +2446,7 @@
 
     function renderQrPreview() {
       const { cls, labels } = buildPrintLabelsData();
-      const perPage = Number(document.getElementById('print-layout').value) || 40;
+      const perPage = Number(document.getElementById('print-layout').value) || 24;
       const countEl = document.getElementById('print-sheet-count');
       const wrap = document.getElementById('qr-preview-container');
 
@@ -1891,9 +2478,9 @@
         showToast('先にクラスの人数を設定してください');
         return;
       }
-      const perPage = Number(document.getElementById('print-layout').value) || 40;
+      const perPage = Number(document.getElementById('print-layout').value) || 24;
       const cols = perPage === 40 ? 5 : 4;
-      const qrSize = perPage === 40 ? '21mm' : '28mm';
+      const qrSize = perPage === 40 ? '22mm' : '31mm';
       const cellHeight = perPage === 40 ? '33.5mm' : '44.5mm';
 
       const win = window.open('', '_blank');
@@ -1936,9 +2523,10 @@
               justify-content: center;
               padding: 1.5mm;
               break-inside: avoid;
+              background: #fff;
             }
             .meta { font-size: 7.5pt; color: #475569; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
-            .qr svg { width: ${qrSize}; height: ${qrSize}; display: block; margin: 1mm 0; }
+            .qr svg { width: ${qrSize}; height: ${qrSize}; display: block; margin: 0.8mm 0; }
             .num { font-size: 9.5pt; font-weight: bold; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
             @media print { .no-print { display: none; } }
           </style>
@@ -2090,7 +2678,7 @@
       populateAllSelectors();
       document.getElementById('edit-class-select').value = newCls.id;
       loadClassEditor();
-      scheduleSave();
+      scheduleSave(true);
       showToast(`「${name}」を追加しました`);
     }
 
@@ -2108,7 +2696,7 @@
         appState.ui.selectedClassId = appState.classes[0].id;
       }
       renderAll();
-      scheduleSave();
+      scheduleSave(true);
       showToast('クラスを削除しました');
     }
 
@@ -2130,7 +2718,7 @@
       input.value = '';
       populateAllSelectors();
       renderItemPills();
-      scheduleSave();
+      scheduleSave(true);
       showToast(`提出物「${name}」を追加しました`);
     }
 
@@ -2143,7 +2731,7 @@
         appState.ui.selectedItemId = appState.items[0].id;
       }
       renderAll();
-      scheduleSave();
+      scheduleSave(true);
     }
 
     function downloadBackupJson() {
