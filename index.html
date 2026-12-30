@@ -384,6 +384,7 @@
       max-width: 100%;
     }
     .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-secondary { background: rgba(255, 255, 255, 0.13); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
@@ -394,7 +395,7 @@
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecdd3; }
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
 
-    /* カメラビューポート */
+    /* カメラ＆写真ビューポート */
     .camera-stage {
       margin-top: 12px;
       border-radius: 14px;
@@ -470,6 +471,12 @@
       margin-top: 10px;
       flex-wrap: wrap;
       align-items: center;
+    }
+    .photo-pager-info {
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+      padding: 0 4px;
     }
     .zoom-bar {
       display: none;
@@ -936,8 +943,8 @@
         <div class="scanner-actions">
           <button id="btn-start-camera" class="btn btn-primary" onclick="startCamera()">🎥 カメラで一括読み取り</button>
           <label class="btn btn-secondary" style="margin:0;">
-            📸 写真から超精密一括認識
-            <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoUpload(event)" />
+            🖼️ 写真から一括認識（複数枚OK）
+            <input type="file" id="photo-input" accept="image/*" multiple style="display:none;" onchange="handlePhotoUpload(event)" />
           </label>
         </div>
 
@@ -968,7 +975,12 @@
         <div id="photo-stage" class="camera-stage">
           <canvas id="photo-canvas"></canvas>
         </div>
-        <div id="photo-controls" class="camera-controls" style="display:none;">
+        <div id="photo-controls" class="camera-controls" style="display:none; justify-content:space-between;">
+          <div id="photo-pager" class="row-gap" style="display:none;">
+            <button id="btn-photo-prev" class="btn btn-secondary btn-sm" onclick="stepPhotoPreview(-1)">◀ 前へ</button>
+            <span id="photo-pager-info" class="photo-pager-info">1 / 1枚目</span>
+            <button id="btn-photo-next" class="btn btn-secondary btn-sm" onclick="stepPhotoPreview(1)">次へ ▶</button>
+          </div>
           <button class="btn btn-secondary btn-sm" onclick="closePhotoResult()">✕ プレビューを閉じる</button>
         </div>
 
@@ -978,7 +990,7 @@
         </div>
 
         <div class="scanner-note">
-          緑枠＝今回新たに「済」に登録 ／ 水色枠＝登録済み（重複防止）。別端末で読み取った結果も「● LIVE」がONなら3秒ごとに自動で画面に反映されます。
+          緑枠＝今回新たに「済」に登録 ／ 水色枠＝登録済み（重複防止）。保存済みの写真は複数枚まとめて選んで一気に読み取れます。
         </div>
       </div>
 
@@ -1219,6 +1231,10 @@
     let sessionRecognizedSet = new Set();
     let recentOverlayBoxes = new Map();
     let audioCtx = null;
+
+    // 複数枚写真のプレビュー履歴
+    let photoPreviewResults = [];
+    let currentPhotoPreviewIndex = 0;
 
     const reusableScanCanvas = document.createElement('canvas');
     const reusableScanCtx = reusableScanCanvas.getContext('2d', { willReadFrequently: true });
@@ -1485,7 +1501,8 @@
 
       const wasmUrls = [
         'https://cdn.jsdelivr.net/npm/barcode-detector@2/ponyfill/+esm',
-        'https://esm.sh/barcode-detector@2/ponyfill'
+        'https://esm.sh/barcode-detector@2/ponyfill',
+        'https://unpkg.com/barcode-detector@2/dist/es/ponyfill.min.js'
       ];
       for (const url of wasmUrls) {
         try {
@@ -1724,7 +1741,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
     }
 
     function unlockAudio() {
@@ -2004,7 +2021,7 @@
       stopCamera();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('このブラウザはライブカメラ非対応です。「写真から超精密一括認識」をお使いください。');
+        showToast('このブラウザはライブカメラ非対応です。「写真から一括認識」をお使いください。');
         return;
       }
 
@@ -2199,11 +2216,25 @@
       }
     }
 
+    // ========== 複数枚写真の一括解析 ==========
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => resolve({ img, objectUrl });
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('画像の読み込みに失敗しました'));
+        };
+        img.src = objectUrl;
+      });
+    }
+
     async function handlePhotoUpload(event) {
       unlockAudio();
-      const file = event.target.files && event.target.files[0];
+      const files = Array.from(event.target.files || []);
       event.target.value = '';
-      if (!file) return;
+      if (!files.length) return;
 
       const cls = getSelectedClass();
       if (cls.count <= 0) {
@@ -2213,48 +2244,152 @@
 
       if (engineReadyPromise) await engineReadyPromise;
       stopCamera();
-      setScannerBadge('写真を超精密解析中...');
 
-      const img = new Image();
-      img.onload = async () => {
-        const maxDim = 2400;
-        let w = img.naturalWidth;
-        let h = img.naturalHeight;
-        if (Math.max(w, h) > maxDim) {
-          const ratio = maxDim / Math.max(w, h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
+      photoPreviewResults = [];
+      currentPhotoPreviewIndex = 0;
+
+      const canvas = document.getElementById('photo-canvas');
+      const ctx = canvas.getContext('2d');
+      document.getElementById('photo-stage').classList.add('active');
+      document.getElementById('photo-controls').style.display = 'flex';
+      document.getElementById('photo-pager').style.display = 'none';
+
+      const batchStart = performance.now();
+      const uniqueBatchQrSet = new Set();
+      let totalAdded = 0;
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setScannerBadge(
+          files.length > 1
+            ? `写真解析中 (${i + 1}/${files.length}枚目)...`
+            : '写真を超精密解析中...'
+        );
+
+        let loaded = null;
+        try {
+          loaded = await loadImageFromFile(file);
+        } catch (e) {
+          console.warn('Photo load skipped:', file.name, e);
+          continue;
         }
 
-        const canvas = document.getElementById('photo-canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
+        const { img, objectUrl } = loaded;
+        try {
+          const maxDim = 2400;
+          let w = img.naturalWidth;
+          let h = img.naturalHeight;
+          if (Math.max(w, h) > maxDim) {
+            const ratio = maxDim / Math.max(w, h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
 
-        document.getElementById('photo-stage').classList.add('active');
-        document.getElementById('photo-controls').style.display = 'flex';
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(img, 0, 0, w, h);
 
-        const t0 = performance.now();
-        const detected = await detectMultiTileFromCanvas(canvas, w, h);
-        const ms = Math.round(performance.now() - t0);
+          const detected = await detectMultiTileFromCanvas(canvas, w, h);
+          const now = performance.now();
+          recentOverlayBoxes.clear();
+          const added = applyDetectedQRs(detected, now);
 
-        const now = performance.now();
-        recentOverlayBoxes.clear();
-        const added = applyDetectedQRs(detected, now);
+          detected.forEach(d => {
+            if (d.rawValue) uniqueBatchQrSet.add(d.rawValue);
+          });
+          totalAdded += added;
 
-        for (const box of recentOverlayBoxes.values()) {
-          drawSingleDetectedBox(ctx, box.points, box.parsed, box.state);
+          for (const box of recentOverlayBoxes.values()) {
+            drawSingleDetectedBox(ctx, box.points, box.parsed, box.state);
+          }
+
+          // プレビュー切替用に枠描画済みサムネイルを保持（軽量JPEG化）
+          let thumbUrl = '';
+          try {
+            const prevMax = 1200;
+            const pScale = Math.max(w, h) > prevMax ? (prevMax / Math.max(w, h)) : 1;
+            const pCanvas = document.createElement('canvas');
+            pCanvas.width = Math.round(w * pScale);
+            pCanvas.height = Math.round(h * pScale);
+            pCanvas.getContext('2d').drawImage(canvas, 0, 0, pCanvas.width, pCanvas.height);
+            thumbUrl = pCanvas.toDataURL('image/jpeg', 0.82);
+          } catch (e) {
+            thumbUrl = '';
+          }
+
+          photoPreviewResults.push({
+            index: i + 1,
+            name: file.name,
+            dataUrl: thumbUrl,
+            detectedCount: detected.length,
+            addedCount: added
+          });
+        } finally {
+          URL.revokeObjectURL(objectUrl);
         }
 
-        setScannerBadge(`写真解析完了（${detected.length}件・${ms}ms）`);
-        if (detected.length === 0) {
-          showToast('QRコードが見つかりませんでした。ピントを合わせて撮影してください。');
-        } else {
-          showToast(`${detected.length}件のQRを認識（新規登録 ${added}件）`);
-        }
-      };
-      img.src = URL.createObjectURL(file);
+        // UI描画を更新させるため短く待機
+        await new Promise(r => setTimeout(r, 20));
+      }
+
+      const totalMs = Math.round(performance.now() - batchStart);
+      const totalDetected = uniqueBatchQrSet.size;
+
+      if (photoPreviewResults.length > 0) {
+        currentPhotoPreviewIndex = photoPreviewResults.length - 1;
+        updatePhotoPagerUI();
+      } else {
+        closePhotoResult();
+        showToast('画像を読み込めませんでした');
+        return;
+      }
+
+      if (files.length > 1) {
+        setScannerBadge(`${files.length}枚解析完了（計${totalDetected}件・${totalMs}ms）`);
+      } else {
+        setScannerBadge(`写真解析完了（${totalDetected}件・${totalMs}ms）`);
+      }
+
+      if (totalDetected === 0) {
+        showToast('QRコードが見つかりませんでした。ピントを合わせて撮影してください。');
+      } else if (files.length > 1) {
+        showToast(`写真${files.length}枚を解析：計${totalDetected}件認識（新規登録 ${totalAdded}件）`);
+      } else {
+        showToast(`${totalDetected}件のQRを認識（新規登録 ${totalAdded}件）`);
+      }
+    }
+
+    function updatePhotoPagerUI() {
+      const pager = document.getElementById('photo-pager');
+      if (photoPreviewResults.length <= 1) {
+        pager.style.display = 'none';
+        return;
+      }
+      pager.style.display = 'flex';
+      const item = photoPreviewResults[currentPhotoPreviewIndex];
+      document.getElementById('photo-pager-info').textContent =
+        `${currentPhotoPreviewIndex + 1} / ${photoPreviewResults.length}枚目（検出 ${item.detectedCount}件）`;
+      document.getElementById('btn-photo-prev').disabled = currentPhotoPreviewIndex <= 0;
+      document.getElementById('btn-photo-next').disabled = currentPhotoPreviewIndex >= photoPreviewResults.length - 1;
+    }
+
+    function stepPhotoPreview(delta) {
+      const nextIdx = currentPhotoPreviewIndex + delta;
+      if (nextIdx < 0 || nextIdx >= photoPreviewResults.length) return;
+      currentPhotoPreviewIndex = nextIdx;
+      const item = photoPreviewResults[currentPhotoPreviewIndex];
+      updatePhotoPagerUI();
+
+      if (item && item.dataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('photo-canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+        };
+        img.src = item.dataUrl;
+      }
     }
 
     async function detectMultiTileFromCanvas(srcCanvas, w, h) {
@@ -2333,8 +2468,11 @@
     }
 
     function closePhotoResult() {
+      photoPreviewResults = [];
+      currentPhotoPreviewIndex = 0;
       document.getElementById('photo-stage').classList.remove('active');
       document.getElementById('photo-controls').style.display = 'none';
+      document.getElementById('photo-pager').style.display = 'none';
       const idleLabel = activeEngineType === 'native'
         ? '⚡ OS超高速エンジン待機中'
         : activeEngineType === 'wasm'
